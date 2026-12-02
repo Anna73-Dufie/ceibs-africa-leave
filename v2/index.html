@@ -206,7 +206,7 @@ const SB=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,storageK
 const HR_EMAIL="amavis@ceibs.edu", ED_EMAIL="gadomdza@ceibs.edu";
 const LM_LIST=[{e:"osamuel@ceibs.edu",n:"Samuel Ocloo Dzaba",p:"Marketing & Corporate Relations Manager"},{e:"amavis@ceibs.edu",n:"Mavis Akrofi",p:"Finance & Admin Manager"},{e:"kcelestine@ceibs.edu",n:"Celestine Kumahor",p:"Experience & Events Manager"},{e:"kdaniel@ceibs.edu",n:"Daniel Kwofie",p:"Academic Services Manager"}];
 const LINE_MGRS=LM_LIST.map(x=>x.e);
-let STAFF=[],DIRECTORY=[],reqs=[],claims=[],notes=[],outbox=[],session=null;
+let STAFF=[],DIRECTORY=[],reqs=[],claims=[],notes=[],outbox=[],session=null,TESTER=false;
 const invited=()=>DIRECTORY.filter(d=>!STAFF.some(s=>s.email===d.email));
 const TYPES={annual:{n:"Annual leave",c:"#BB141A"},sick:{n:"Sick leave",c:"#1F6FEB"},compassionate:{n:"Compassionate leave",c:"#7C4DCC"},study:{n:"Study leave",max:5,c:"#0F8A7E"},compensation:{n:"Compensation leave",c:"#E08A00"},maternity:{n:"Maternity leave",c:"#D14D8B"},paternity:{n:"Paternity leave",max:5,c:"#3D7DD8"},other:{n:"Other",c:"#8A90A0"}};
 const COMP_RATE=1;
@@ -250,8 +250,8 @@ function weekendDays(a,b){let n=0,d=D(a),e=D(b);while(d<=e){const w=d.getDay(),k
 const pill=s=>({lm:'<span class="pill p-wa">With line manager</span>',hr:'<span class="pill p-hr">With HR</span>',confirmed:'<span class="pill p-ok">Approved</span>',declined:'<span class="pill p-no">Declined</span>'}[s]);
 const ADMIN_EMAILS=["gadomdza@ceibs.edu","amavis@ceibs.edu","aanna@ceibs.edu"];
 const isAdmin=()=>!!me&&ADMIN_EMAILS.includes(String(me.email).toLowerCase());
-const lmQueue=()=>reqs.filter(r=>r.status==="lm"&&me&&r.approver===me.email);
-const lmClaims=()=>claims.filter(c=>c.status==="lm"&&me&&c.approver===me.email);
+const lmQueue=()=>reqs.filter(r=>r.status==="lm"&&me&&(r.approver===me.email||TESTER));
+const lmClaims=()=>claims.filter(c=>c.status==="lm"&&me&&(c.approver===me.email||TESTER));
 const hrClaims=()=>claims.filter(c=>c.status==="hr"&&S(c.staff));
 const hrQueue=()=>reqs.filter(r=>r.status==="hr"&&S(r.staff));
 const rel=t=>{const s=(Date.now()-new Date(t))/1000;return s<60?"Just now":s<3600?Math.floor(s/60)+" min ago":s<86400?Math.floor(s/3600)+" h ago":new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"short"})};
@@ -266,6 +266,7 @@ async function load(){
  notes=(n.data||[]).map(x=>({ic:x.icon||"bell",t:x.title,b:x.body,at:rel(x.created_at)}));
  holidays=(h.data||[]).map(x=>({d:x.d,n:x.name,note:x.note||"",sent:x.notice_sent}));
  me=STAFF.find(s=>s.id===se.user.id)||null;
+ {const {data:ts}=await SB.from("leave_settings").select("value").eq("key","tester_email").maybeSingle();TESTER=!!(me&&ts&&String(ts.value).toLowerCase()===me.email)}
  if(me&&isAdmin()){const [d,e]=await Promise.all([SB.from("leave_directory").select("*").order("full_name"),SB.from("leave_emails").select("*").order("id",{ascending:false}).limit(60)]);
   DIRECTORY=(d.data||[]).map(x=>({name:x.full_name,email:x.email,pos:x.position,lm:x.line_manager_email}));
   outbox=(e.data||[]).map(x=>({to:x.to_addr,cc:x.cc,subject:x.subject,body:x.body,at:rel(x.created_at)+(x.sent?" · sent":x.error?" · not sent: "+x.error:" · queued")}))}
@@ -439,10 +440,10 @@ function compHTML(){const mine=claims.filter(c=>c.staff===me.id).sort((a,b)=>b.i
 function claimCard(c,stage){const s=S(c.staff);
  return `<div class="req"><div class="who">${av(s)}<div style="flex:1"><b>${esc(s.name)}</b> <span class="note">· ${esc(s.pos)}</span><div class="t">Weekend work: ${esc(c.programme)} · ${range(c)} · earns ${dd(c.days)} compensation leave</div></div>${pill(c.status)}</div>
  ${stage?`<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-claim="${stage}-ok" data-id="${c.id}">${stage==="lm"?"Confirm they worked":"Confirm and add days"}</button><button class="btn ghost sm" data-claim="${stage}-no" data-id="${c.id}">Decline</button></div>`:`<p class="note" style="margin-top:8px">Waiting for HR (Mavis Akrofi) to confirm.</p>`}</div>`}
-function approveHTML(){const q=lmQueue(),qc=lmClaims();return `<div class="card">${q.length||qc.length?q.map(r=>reqCard(r,"lm")).join("")+qc.map(c=>claimCard(c,"lm")).join(""):`<p class="empty">Nothing waiting for you.</p>`}${lastEmail?emailHTML(lastEmail):""}</div>`}
+function approveHTML(){const q=lmQueue(),qc=lmClaims();return `${TESTER?`<div class="calc warn" style="margin-bottom:14px"><b>Tester mode is on.</b> You can approve any request here, including your own, acting as the line manager. Turn it off before go-live.</div>`:""}<div class="card">${q.length||qc.length?q.map(r=>reqCard(r,"lm")).join("")+qc.map(c=>claimCard(c,"lm")).join(""):`<p class="empty">Nothing waiting for you.</p>`}${lastEmail?emailHTML(lastEmail):""}</div>`}
 function profileHTML(){return `<div class="card" style="max-width:640px">${setupForm(false)}<div style="height:18px"></div><div class="h"><h2>Password</h2></div><div class="row"><div class="field"><label for="p_new">New password</label><input type="password" id="p_new"></div><div class="field"><label for="p_new2">Confirm</label><input type="password" id="p_new2"></div></div><div id="p_msg"></div><button class="btn ghost" id="p_save">Change password</button></div>`}
 function reqCard(r,stage){const s=S(r.staff);
- return `<div class="req"><div class="who">${av(s)}<div style="flex:1"><b>${esc(s.name)}</b> <span class="note">· ${esc(s.pos)}</span><div class="t">${TYPES[r.type].n} · ${range(r)} · ${dd(r.days)}${r.cover?` · Urgent matters: ${esc(r.cover)}`:""}${r.cert?` · Certificate: ${isAdmin()&&r.certPath?`<button class="link" data-cert="${esc(r.certPath)}">${esc(r.cert)}</button>`:esc(r.cert)}`:""}</div>${r.reason?`<div class="note" style="margin-top:4px">“${esc(r.reason)}”</div>`:""}</div>${pill(r.status)}</div>
+ return `<div class="req">${TESTER&&stage==="lm"&&r.approver!==me.email?`<p class="note" style="margin-bottom:8px">Testing: you are acting as <b>${esc((lmOf({lm:r.approver})||{name:r.approver}).name)}</b></p>`:""}<div class="who">${av(s)}<div style="flex:1"><b>${esc(s.name)}</b> <span class="note">· ${esc(s.pos)}</span><div class="t">${TYPES[r.type].n} · ${range(r)} · ${dd(r.days)}${r.cover?` · Urgent matters: ${esc(r.cover)}`:""}${r.cert?` · Certificate: ${isAdmin()&&r.certPath?`<button class="link" data-cert="${esc(r.certPath)}">${esc(r.cert)}</button>`:esc(r.cert)}`:""}</div>${r.reason?`<div class="note" style="margin-top:4px">“${esc(r.reason)}”</div>`:""}</div>${pill(r.status)}</div>
  ${r.type==="annual"?`<p class="note" style="margin-top:8px">Balance after approval: ${bal(r.staff)-r.days} of ${ent(s)}</p>`:""}
  ${stage?`<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="${stage}-ok" data-id="${r.id}">${stage==="lm"?"Approve":"Confirm and email staff"}</button><button class="btn ghost sm" data-act="${stage}-no" data-id="${r.id}">Decline</button></div>`:`<p class="note" style="margin-top:8px">Waiting for HR (Mavis Akrofi) to confirm.</p>`}</div>`}
 function emailHTML(e){return `<div class="email"><div class="eh">To: <b>${esc(e.to)}</b>${e.cc?` · Cc: ${esc(e.cc)}`:""}<br>Subject: <b>${esc(e.subject)}</b>${e.at?` · ${esc(e.at)}`:""}</div><div class="eb">${e.body}</div></div>`}
@@ -488,8 +489,8 @@ function overHTML(){
   <div class="card"><div class="h"><h2>Leave by type</h2></div><div style="display:flex;flex-direction:column;align-items:center;gap:14px"><div class="ring" style="background:conic-gradient(${grad})"><span><b>${tot}</b>days</span></div><div class="legend">${Object.entries(cnt).map(([t,n])=>`<div><i style="background:${TYPES[t].c}"></i>${TYPES[t].n} · ${n}</div>`).join("")||'<div class="note">No approved leave yet</div>'}</div></div></div>
   <div class="card"><div class="h"><h2>Who's away</h2></div>${away.length?away.map(r=>{const s=S(r.staff);return `<div class="who" style="margin-bottom:12px">${av(s)}<div style="flex:1"><b style="font-size:14px">${esc(s.name)}</b><div class="t">${range(r)}</div></div><span class="pill ${r.start<=TODAY?'p-ok':'p-hr'}">${r.start<=TODAY?"On leave":"Upcoming"}</span></div>`}).join(""):`<p class="empty">No one is away.</p>`}</div></div>
  <div class="grid g2"><div class="card"><div class="h"><h2>Team calendar</h2></div>${calHTML(false,true)}</div><div class="card"><div class="h"><h2>Upcoming holidays</h2><button class="link" data-page="a_hol">Send notices</button></div>${holidays.filter(h=>h.d>=TODAY).slice(0,5).map(h=>`<div class="who" style="margin-bottom:12px"><span class="av sm" style="background:var(--red);color:#fff">${D(h.d).getDate()}</span><div style="flex:1"><b style="font-size:14px">${esc(h.n)}</b><div class="t">${longd(h.d)}</div></div>${h.sent?'<span class="pill p-ok">Sent</span>':'<span class="pill p-hr">Not sent</span>'}</div>`).join("")}</div></div>`}
-function aReqHTML(){const q=hrQueue(),hr=me.email===HR_EMAIL;
- return `<div class="card" style="margin-bottom:18px"><div class="h"><h2>Waiting for HR confirmation (${q.length+hrClaims().length})</h2>${hr?"":'<span class="note">Only HR (Mavis) can confirm</span>'}</div>${q.length||hrClaims().length?q.map(r=>reqCard(r,hr?"hr":null)).join("")+hrClaims().map(c=>claimCard(c,hr?"hr":null)).join(""):`<p class="empty">Nothing waiting.</p>`}${lastEmail?emailHTML(lastEmail):""}</div>
+function aReqHTML(){const q=hrQueue(),hr=me.email===HR_EMAIL||TESTER;
+ return `${TESTER&&me.email!==HR_EMAIL?`<div class="calc warn" style="margin-bottom:14px"><b>Tester mode is on.</b> You can confirm here acting as HR (Mavis). Turn it off before go-live.</div>`:""}<div class="card" style="margin-bottom:18px"><div class="h"><h2>Waiting for HR confirmation (${q.length+hrClaims().length})</h2>${hr?"":'<span class="note">Only HR (Mavis) can confirm</span>'}</div>${q.length||hrClaims().length?q.map(r=>reqCard(r,hr?"hr":null)).join("")+hrClaims().map(c=>claimCard(c,hr?"hr":null)).join(""):`<p class="empty">Nothing waiting.</p>`}${lastEmail?emailHTML(lastEmail):""}</div>
  <div class="card"><div class="h"><h2>All requests</h2></div>${reqTable(reqs.slice().sort((a,b)=>a.start<b.start?-1:1),true)}</div>`}
 function aStaffHTML(){const open=invited();
  return `<div class="card"><div class="scroll"><table><tr><th>Staff</th><th>Contact</th><th>Grade</th><th class="r">Allowance</th><th class="r">Taken</th><th class="r">Pending</th><th class="r">Left</th><th class="r">Comp.</th><th>Line manager</th></tr>
@@ -548,6 +549,8 @@ document.querySelectorAll("[data-rv]").forEach(b=>b.onclick=()=>{me=S(b.dataset.
   const tgt=me||prof;
   $("s_photo").onchange=()=>readPhoto($("s_photo"),d=>{tgt._photo=d;$("s_prevw").innerHTML=`<img class="av lg" src="${d}" alt="">`});
   document.querySelectorAll("[data-col]").forEach(x=>x.onclick=()=>{tgt._col=x.dataset.col;document.querySelectorAll("[data-col]").forEach(y=>y.classList.toggle("on",y===x))});
+  if(!me){const SK="ceibsLeaveDraftS_"+(prof.email||"");try{const d=JSON.parse(localStorage.getItem(SK)||"null");if(d){if(d.n)$("s_name").value=d.n;if(d.ph)$("s_phone").value=d.ph;if(d.p)$("s_pos").value=d.p;if(d.lm)$("s_lm").value=d.lm}}catch(e){}
+   ["s_name","s_phone","s_pos","s_lm"].forEach(id=>{const el=$(id),o=el.onchange;el.addEventListener("input",()=>{try{localStorage.setItem(SK,JSON.stringify({n:v("s_name"),ph:v("s_phone"),p:v("s_pos"),lm:v("s_lm")}))}catch(e){}});el.addEventListener("change",()=>{try{localStorage.setItem(SK,JSON.stringify({n:v("s_name"),ph:v("s_phone"),p:v("s_pos"),lm:v("s_lm")}))}catch(e){}})})}
   $("s_save").onclick=async()=>{const n=v("s_name"),ph=v("s_phone"),p=v("s_pos")==="__other"?v("s_posx"):v("s_pos"),lm=v("s_lm"),miss=[];if(!n)miss.push("full name");if(!ph)miss.push("phone number");if(!p)miss.push("position");if(p!=="Executive Director"&&!lm)miss.push("line manager");
    if(miss.length){$("s_msg").innerHTML=`<div class="calc bad">Please add your ${miss.join(", ")}.</div>`;return}
    $("s_save").disabled=true;
@@ -577,15 +580,23 @@ document.querySelectorAll("[data-rv]").forEach(b=>b.onclick=()=>{me=S(b.dataset.
    if(b2<a){box.innerHTML='<div class="calc bad">The last day is before the first day.</div>';$("w_go").disabled=true;return 0}
    const n=weekendDays(a,b2)*COMP_RATE;box.innerHTML=n?`<div class="calc"><b>${dd(n)}</b> of compensation leave. Only Saturdays, Sundays and public holidays count.</div>`:'<div class="calc bad">These dates are normal working days. Only Saturdays, Sundays and public holidays earn compensation leave.</div>';
    $("w_go").disabled=!(n&&v("w_prog"));return n};
-  ["w_prog","w_s","w_e"].forEach(id=>{$(id).oninput=$(id).onchange=wc});
-  $("w_go").onclick=()=>{const n=wc();if(!n)return;act(()=>rpc("leave_submit_claim",{p_programme:v("w_prog"),p_start:v("w_s"),p_end:v("w_e")||v("w_s")}),"Weekend work submitted")}}
+  const WK="ceibsLeaveDraftW_"+me.id;const saveW=()=>{try{localStorage.setItem(WK,JSON.stringify({p:v("w_prog"),s:v("w_s"),e:v("w_e")}))}catch(e){}};
+  try{const d=JSON.parse(localStorage.getItem(WK)||"null");if(d){$("w_prog").value=d.p||"";$("w_s").value=d.s||"";$("w_e").value=d.e||"";wc()}}catch(e){}
+  ["w_prog","w_s","w_e"].forEach(id=>{$(id).oninput=$(id).onchange=()=>{wc();saveW()}});
+  $("w_go").onclick=()=>{const n=wc();if(!n)return;act(async()=>{await rpc("leave_submit_claim",{p_programme:v("w_prog"),p_start:v("w_s"),p_end:v("w_e")||v("w_s")});try{localStorage.removeItem("ceibsLeaveDraftW_"+me.id)}catch(e){}},"Weekend work submitted")}}
  if(!$("f_type"))return;
  const t=$("f_type"),ex=$("f_extra"),upd=()=>check();
+ const DK="ceibsLeaveDraft_"+me.id,F=["f_start","f_end","f_contact","f_cover","f_reason"];
+ const saveD=()=>{try{const d={type:t.value};F.forEach(id=>d[id]=$(id).value);if($("f_rel"))d.f_rel=$("f_rel").value;localStorage.setItem(DK,JSON.stringify(d))}catch(e){}};
  t.onchange=()=>{ex.innerHTML=extraFor(t.value);ex.querySelectorAll("input,select").forEach(e=>e.oninput=e.onchange=upd);upd()};
- ["f_start","f_end","f_contact"].forEach(id=>{$(id).oninput=$(id).onchange=upd});
+ ["f_start","f_end","f_contact"].forEach(id=>{$(id).oninput=$(id).onchange=()=>{upd();saveD()}});
+ ["f_cover","f_reason"].forEach(id=>{$(id).oninput=saveD});
+ {const tc=t.onchange;t.onchange=()=>{tc();saveD()}}
+ try{const d=JSON.parse(localStorage.getItem(DK)||"null");if(d&&(d.f_start||d.f_reason||d.f_cover)){t.value=d.type||"annual";ex.innerHTML=extraFor(t.value);ex.querySelectorAll("input,select").forEach(e=>e.oninput=e.onchange=()=>{upd();saveD()});F.forEach(id=>{if(d[id]!=null)$(id).value=d[id]});if(d.f_rel&&$("f_rel"))$("f_rel").value=d.f_rel;upd();
+  const n=document.createElement("div");n.className="calc";n.style.marginBottom="14px";n.innerHTML='We kept what you were filling in last time. <button class="link" id="f_clear">Start again</button>';t.closest(".card").prepend(n);$("f_clear").onclick=()=>{try{localStorage.removeItem(DK)}catch(e){}render()}}}catch(e){}
  $("f_submit").onclick=()=>{const n=check();if(!n)return;const f=$("f_cert"),half=!!($("f_hd")&&$("f_hd").checked);
   act(async()=>{let path=null;if(f&&f.files.length){const file=f.files[0];if(file.size>8e6)throw new Error("The certificate file is too large (max 8 MB).");path=me.id+"/"+Date.now()+"-"+file.name.replace(/[^\w.\-]+/g,"_");const {error}=await SB.storage.from("leave-certificates").upload(path,file);if(error)throw new Error("Could not upload the certificate: "+error.message)}
-   await rpc("leave_submit",{p_type:t.value,p_start:v("f_start"),p_end:v("f_end"),p_half:half,p_cover:v("f_cover"),p_reason:v("f_reason"),p_contact:v("f_contact"),p_cert:path});window._hd=false;page="mine"},"Request submitted. Your line manager has been notified.")};
+   await rpc("leave_submit",{p_type:t.value,p_start:v("f_start"),p_end:v("f_end"),p_half:half,p_cover:v("f_cover"),p_reason:v("f_reason"),p_contact:v("f_contact"),p_cert:path});window._hd=false;try{localStorage.removeItem(DK)}catch(e){}page="mine"},"Request submitted. Your line manager has been notified.")};
 }
 async function afterSignIn(){await load();if(me){page="dash";authMode="login"}else if(session){const {data}=await SB.rpc("leave_my_directory");const d=(data&&data[0])||{};prof={email:session.user.email,name:d.full_name||"",pos:d.position||"",lm:d.line_manager_email||""};authMode="setup"}render()}
 $("app").innerHTML='<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;color:var(--mut)">Loading the Leave System…</div>';
