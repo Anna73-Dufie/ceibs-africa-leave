@@ -196,18 +196,13 @@ let DIRECTORY=[["Rebecca Etriakor","erebecca@ceibs.edu"],["Ernest Dzigbede","der
 const invited=()=>DIRECTORY.filter(d=>!STAFF.some(s=>s.email===d.email));
 const TYPES={annual:{n:"Annual leave",c:"#BB141A"},sick:{n:"Sick leave",c:"#1F6FEB"},compassionate:{n:"Compassionate leave",c:"#7C4DCC"},study:{n:"Study leave",max:5,c:"#0F8A7E"},compensation:{n:"Compensation leave",c:"#E08A00"},maternity:{n:"Maternity leave",c:"#D14D8B"},paternity:{n:"Paternity leave",max:5,c:"#3D7DD8"},other:{n:"Other",c:"#8A90A0"}};
 let reqs=[
- {id:1,staff:"daniel",type:"annual",start:"2027-02-15",end:"2027-02-19",days:5,status:"confirmed",cover:"Anna",reason:"Family time"},
- {id:2,staff:"nicholas",type:"annual",start:"2027-04-06",end:"2027-04-09",days:4,status:"lm",cover:"Mavis",reason:"Family visit"},
- {id:3,staff:"anna",type:"sick",start:"2027-01-19",end:"2027-01-20",days:2,status:"hr",cover:"",reason:"",cert:"medical_certificate.pdf"},
- {id:4,staff:"celestine",type:"annual",start:"2027-01-25",end:"2027-01-27",days:3,status:"confirmed",cover:"Daniel",reason:""},
- {id:5,staff:"anna",type:"annual",start:"2027-02-01",end:"2027-02-02",days:2,status:"confirmed",cover:"Sam",reason:"Personal"},
- {id:6,staff:"prince",type:"annual",start:"2027-03-01",end:"2027-03-05",days:5,status:"lm",cover:"Sam",reason:"Family wedding in Ho"},
- {id:7,staff:"prince",type:"sick",start:"2027-01-11",end:"2027-01-12",days:2,status:"confirmed",cover:"",reason:"",cert:"medical_certificate.pdf"}];
+ {id:1,staff:"anna",type:"annual",start:"2027-02-01",end:"2027-02-02",days:2,status:"confirmed",cover:"Daniel",reason:"Personal"},
+ {id:2,staff:"anna",type:"sick",start:"2027-01-19",end:"2027-01-20",days:2,status:"hr",cover:"",reason:"",cert:"medical_certificate.pdf"},
+ {id:3,staff:"anna",type:"annual",start:"2027-06-07",end:"2027-06-11",days:5,status:"lm",cover:"Daniel",reason:"Family time"}];
 let claims=[
- {id:1,staff:"prince",programme:"WELA Scale weekend module",start:"2027-01-09",end:"2027-01-10",days:2,status:"confirmed"},
- {id:2,staff:"anna",programme:"EMBA weekend class",start:"2027-01-16",end:"2027-01-16",days:1,status:"lm"}];
-let nextClaim=3; const COMP_RATE=1;
-let nextId=8, notes=[{to:"samuel",ic:"clock",t:"New request to approve",b:"Prince Dela Fiador: Annual leave, Mon 1 Mar – Fri 5 Mar",at:"1 hour ago"},{to:"prince",ic:"bell",t:"Leave request submitted",b:"Your annual leave request (Mon 1 Mar – Fri 5 Mar, 5 days) has been sent to Samuel.",at:"1 hour ago"},{to:"anna",ic:"check",t:"Leave approved",b:"Your annual leave (1 – 2 Feb 2027, 2 days) has been approved.",at:"2 days ago"}], outbox=[];
+ {id:1,staff:"anna",programme:"EMBA weekend class",start:"2027-01-16",end:"2027-01-16",days:1,status:"lm"}];
+let nextClaim=2; const COMP_RATE=1;
+let nextId=4, notes=[{to:"anna",ic:"check",t:"Leave approved",b:"Your annual leave (Mon 1 – Tue 2 Feb 2027, 2 days) has been approved.",at:"2 days ago"}], outbox=[];
 const TODAY="2027-01-18"; /* demo date inside the 2027 leave year */
 function savedEmail(){try{return localStorage.getItem("ceibsLeaveEmail")||""}catch(e){return ""}}
 function remember(on,email){try{if(on){localStorage.setItem("ceibsLeaveEmail",email);localStorage.setItem("ceibsLeaveSession",email)}else{localStorage.removeItem("ceibsLeaveEmail");localStorage.removeItem("ceibsLeaveSession")}}catch(e){}}
