@@ -194,7 +194,7 @@ STAFF.forEach(s=>{s.lm=s.id==="gordon"?null:(LM0[s.id]||"gordon");s.pw=PW[s.id]|
 const LINE_MGRS=["samuel","mavis","celestine","daniel"];
 let DIRECTORY=[["Rebecca Etriakor","erebecca@ceibs.edu"],["Ernest Dzigbede","dernest@ceibs.edu","Logistics Officer","celestine"],["Sylvia Sam Sinkari","ssylvia@ceibs.edu"],["Saidat Asimi Lawal Mohammed","lsaidat@ceibs.edu"],["Chigozirim Chukuemeka","cchigozirim@ceibs.edu"],["Damilola Isaac Oladiipo","odamilola@ceibs.edu"],["Kofi Nyarko","nkofi@ceibs.edu","Logistics Officer (Driver)","mavis"]].map(([name,email,pos,lm])=>({name,email,pos,lm}));
 const invited=()=>DIRECTORY.filter(d=>!STAFF.some(s=>s.email===d.email));
-const TYPES={annual:{n:"Annual leave",c:"#BB141A"},sick:{n:"Sick leave",c:"#1F6FEB"},compassionate:{n:"Compassionate leave",c:"#7C4DCC"},study:{n:"Study leave",max:5,c:"#0F8A7E"},compensation:{n:"Time off in lieu",c:"#E08A00"},maternity:{n:"Maternity leave",c:"#D14D8B"},paternity:{n:"Paternity leave",max:5,c:"#3D7DD8"},other:{n:"Other",c:"#8A90A0"}};
+const TYPES={annual:{n:"Annual leave",c:"#BB141A"},sick:{n:"Sick leave",c:"#1F6FEB"},compassionate:{n:"Compassionate leave",c:"#7C4DCC"},study:{n:"Study leave",max:5,c:"#0F8A7E"},compensation:{n:"Compensation leave",c:"#E08A00"},maternity:{n:"Maternity leave",c:"#D14D8B"},paternity:{n:"Paternity leave",max:5,c:"#3D7DD8"},other:{n:"Other",c:"#8A90A0"}};
 let reqs=[
  {id:1,staff:"daniel",type:"annual",start:"2027-02-15",end:"2027-02-19",days:5,status:"confirmed",cover:"Anna",reason:"Family time"},
  {id:2,staff:"nicholas",type:"annual",start:"2027-04-06",end:"2027-04-09",days:4,status:"lm",cover:"Mavis",reason:"Family visit"},
@@ -203,8 +203,14 @@ let reqs=[
  {id:5,staff:"anna",type:"annual",start:"2027-02-01",end:"2027-02-02",days:2,status:"confirmed",cover:"Sam",reason:"Personal"},
  {id:6,staff:"prince",type:"annual",start:"2027-03-01",end:"2027-03-05",days:5,status:"lm",cover:"Sam",reason:"Family wedding in Ho"},
  {id:7,staff:"prince",type:"sick",start:"2027-01-11",end:"2027-01-12",days:2,status:"confirmed",cover:"",reason:"",cert:"medical_certificate.pdf"}];
+let claims=[
+ {id:1,staff:"prince",programme:"WELA Scale weekend module",start:"2027-01-09",end:"2027-01-10",days:2,status:"confirmed"},
+ {id:2,staff:"anna",programme:"EMBA weekend class",start:"2027-01-16",end:"2027-01-16",days:1,status:"lm"}];
+let nextClaim=3; const COMP_RATE=1;
 let nextId=8, notes=[{to:"samuel",ic:"clock",t:"New request to approve",b:"Prince Dela Fiador: Annual leave, Mon 1 Mar – Fri 5 Mar",at:"1 hour ago"},{to:"prince",ic:"bell",t:"Leave request submitted",b:"Your annual leave request (Mon 1 Mar – Fri 5 Mar, 5 days) has been sent to Samuel.",at:"1 hour ago"},{to:"anna",ic:"check",t:"Leave approved",b:"Your annual leave (1 – 2 Feb 2027, 2 days) has been approved.",at:"2 days ago"}], outbox=[];
 const TODAY="2027-01-18"; /* demo date inside the 2027 leave year */
+function savedEmail(){try{return localStorage.getItem("ceibsLeaveEmail")||""}catch(e){return ""}}
+function remember(on,email){try{if(on){localStorage.setItem("ceibsLeaveEmail",email);localStorage.setItem("ceibsLeaveSession",email)}else{localStorage.removeItem("ceibsLeaveEmail");localStorage.removeItem("ceibsLeaveSession")}}catch(e){}}
 let _lastPage=null, me=null, page="dash", authMode="login", calMonth=0, toastMsg="", showNotes=false, lastEmail=null, prof={}, draftHol=null;
 const COLS=['#BB141A','#1F3A5F','#0F6E6E','#5B3A8C','#B45309','#2F2F2F'];
 
@@ -230,10 +236,17 @@ function nextWork(k){let x=D(k);do{x.setDate(x.getDate()+1)}while(!x.getDay()||x
 const used=id=>reqs.filter(r=>r.staff===id&&r.type==="annual"&&r.status==="confirmed").reduce((a,r)=>a+r.days,0);
 const pend=id=>reqs.filter(r=>r.staff===id&&r.type==="annual"&&(r.status==="lm"||r.status==="hr")).reduce((a,r)=>a+r.days,0);
 const bal=id=>ent(S(id))-used(id);
+const compEarned=id=>claims.filter(c=>c.staff===id&&c.status==="confirmed").reduce((a,c)=>a+c.days,0);
+const compUsed=id=>reqs.filter(r=>r.staff===id&&r.type==="compensation"&&r.status==="confirmed").reduce((a,r)=>a+r.days,0);
+const compPend=id=>reqs.filter(r=>r.staff===id&&r.type==="compensation"&&(r.status==="lm"||r.status==="hr")).reduce((a,r)=>a+r.days,0);
+const compBal=id=>compEarned(id)-compUsed(id);
+function weekendDays(a,b){let n=0,d=D(a),e=D(b);while(d<=e){const w=d.getDay(),k=iso(d);if(w===0||w===6||isHol(k))n++;d.setDate(d.getDate()+1)}return n}
 const pill=s=>({lm:'<span class="pill p-wa">With line manager</span>',hr:'<span class="pill p-hr">With HR</span>',confirmed:'<span class="pill p-ok">Approved</span>',declined:'<span class="pill p-no">Declined</span>'}[s]);
 const ADMIN_EMAILS=["gadomdza@ceibs.edu","amavis@ceibs.edu","aanna@ceibs.edu"];
 const isAdmin=()=>!!me&&ADMIN_EMAILS.includes(String(me.email).toLowerCase());
 const lmQueue=()=>reqs.filter(r=>r.status==="lm"&&lmOf(S(r.staff))===me);
+const lmClaims=()=>claims.filter(c=>c.status==="lm"&&lmOf(S(c.staff))===me);
+const hrClaims=()=>claims.filter(c=>c.status==="hr");
 const hrQueue=()=>reqs.filter(r=>r.status==="hr");
 const notify=(id,ic,t,b)=>notes.unshift({to:id,ic,t,b,at:"Just now"});
 const send=(to,cc,subject,body)=>{const e={to,cc,subject,body,at:new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})};outbox.unshift(e);return e};
@@ -245,8 +258,8 @@ function render(){
  const col=(me&&me.col)||"#BB141A";document.documentElement.style.setProperty('--red',col);document.documentElement.style.setProperty('--tint',col+'14');
  const app=$("app");
  if(!me){app.innerHTML=authHTML();bind();return}
- const lq=lmQueue().length,hq=hrQueue().length;
- const navs=[["dash","home","Dashboard"],["apply","plus","New request"],["mine","list","My requests"],["cal","cal","Holidays"],["how","grid","How it works"]];
+ const lq=lmQueue().length+lmClaims().length,hq=hrQueue().length+hrClaims().length;
+ const navs=[["dash","home","Dashboard"],["apply","plus","New request"],["mine","list","My requests"],["comp","sun","Weekend work"],["cal","cal","Holidays"],["how","grid","How it works"]];
  if(lq)navs.push(["approve","check","Approvals",lq]);
  const adm=[["a_over","grid","Overview"],["a_req","check","Requests",hq],["a_staff","users","Staff & balances"],["a_hol","sun","Holidays & notices"],["a_mail","mail","Emails sent"]];
  app.innerHTML=`<div class="shell"><aside class="side"><img src="${LOGO}" alt="CEIBS">
@@ -260,14 +273,14 @@ function render(){
 }
 function navB(id,i,label,badge){return `<button class="nav ${page===id?'on':''}" data-page="${id}">${ic(i)}<span>${label}</span>${badge?`<span class="badge">${badge}</span>`:""}</button>`}
 function topHTML(){
- const T={dash:["Welcome back, "+first(me),"Dashboard · "+(isAdmin()?"Admin":LINE_MGRS.includes(me.id)?"Line manager":"Staff")],apply:["New leave request","Your request goes to your line manager, then HR"],mine:["My requests","Everything you have applied for in 2027"],cal:["Holidays and my leave","Public holidays 2027 and your approved days"],how:["How it works","The leave process at CEIBS Africa"],approve:["Approvals","Requests from your team waiting for you"],profile:["My profile","Your details fill in your forms and out-of-office message"],a_over:["HR overview","All staff · leave year 2027"],a_req:["Requests","Confirm requests approved by line managers"],a_staff:["Staff and balances","Master Leave Plan 2027"],a_hol:["Holidays and notices","Send the holiday notice to all staff"],a_mail:["Emails sent","Everything the system has sent"]}[page];
+ const T={dash:["Welcome back, "+first(me),"Dashboard · "+(isAdmin()?"Admin":LINE_MGRS.includes(me.id)?"Line manager":"Staff")],apply:["New leave request","Your request goes to your line manager, then HR"],mine:["My requests","Everything you have applied for in 2027"],cal:["Holidays and my leave","Public holidays 2027 and your approved days"],comp:["Weekend work","Log programme days worked on a weekend or holiday to earn compensation leave"],how:["How it works","The leave process at CEIBS Africa"],approve:["Approvals","Requests from your team waiting for you"],profile:["My profile","Your details fill in your forms and out-of-office message"],a_over:["HR overview","All staff · leave year 2027"],a_req:["Requests","Confirm requests approved by line managers"],a_staff:["Staff and balances","Master Leave Plan 2027"],a_hol:["Holidays and notices","Send the holiday notice to all staff"],a_mail:["Emails sent","Everything the system has sent"]}[page];
  const mine=notes.filter(n=>n.to===me.id);
  return `<div class="top"><div><h1>${esc(T[0])}</h1><div class="sub">${esc(T[1])}</div></div><div class="act">
   ${page!=="apply"?`<button class="btn" data-page="apply">${ic("plus")} New request</button>`:""}
   <div style="position:relative"><button class="iconbtn" id="bell" aria-label="Notifications">${ic("bell")}${mine.length?'<span class="dot"></span>':""}</button>
   ${showNotes?`<div class="pop"><div style="font-weight:800;padding:8px 10px">Notifications</div>${mine.length?mine.slice(0,6).map(n=>`<div class="n"><span class="ic">${ic(n.ic)}</span><div><b style="font-size:14px">${esc(n.t)}</b><div class="note">${esc(n.b)}</div><div class="note" style="font-size:11px">${esc(n.at)}</div></div></div>`).join(""):`<p class="empty" style="padding:10px">You're all caught up.</p>`}</div>`:""}</div>
  </div></div>`}
-function pageHTML(){return ({dash:dashHTML,apply:applyHTML,mine:mineHTML,cal:calPageHTML,approve:approveHTML,how:()=>`<div class="card howcard">${processHTML(true)}</div>`,profile:profileHTML,a_over:overHTML,a_req:aReqHTML,a_staff:aStaffHTML,a_hol:aHolHTML,a_mail:aMailHTML}[page]||dashHTML)()}
+function pageHTML(){return ({dash:dashHTML,apply:applyHTML,mine:mineHTML,cal:calPageHTML,approve:approveHTML,comp:compHTML,how:()=>`<div class="card howcard">${processHTML(true)}</div>`,profile:profileHTML,a_over:overHTML,a_req:aReqHTML,a_staff:aStaffHTML,a_hol:aHolHTML,a_mail:aMailHTML}[page]||dashHTML)()}
 
 /* ---------- auth ---------- */
 function authHTML(){
@@ -278,8 +291,9 @@ function authHTML(){
   <div class="fc fc1"><div class="note">Annual leave left</div><b>13 <span>of 15 days</span></b><i><u style="width:87%"></u></i></div>
   <div class="fc fc2"><span class="tick">${ic("check")}</span><div><b>Leave approved</b><div class="note">Mon 7 – Fri 11 Jun · 5 days</div></div></div></div></div>`;
  const form=authMode==="login"?`<h2>Sign in</h2><p class="note" style="margin-bottom:22px">Use your CEIBS work email and password.</p>
-  <div class="field"><label for="l_email">Work email</label><input id="l_email" type="email" placeholder="name@ceibs.edu" autocomplete="username"></div>
+  <div class="field"><label for="l_email">Work email</label><input id="l_email" type="email" placeholder="name@ceibs.edu" autocomplete="username" value="${esc(savedEmail())}"></div>
   <div class="field"><label for="l_pw">Password</label><div class="pw"><input id="l_pw" type="password" autocomplete="current-password"><button data-eye="l_pw">Show</button></div></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:10px;flex-wrap:wrap"><label class="chk" style="margin:0"><input type="checkbox" id="l_rem" checked> Remember me on this device</label><button class="link" id="l_forgot" style="font-size:14px">Forgot password?</button></div>
   <div id="a_msg"></div><button class="btn" style="width:100%;justify-content:center" id="l_go">Sign in</button>
   <p class="note" style="margin-top:18px;text-align:center">New to the Leave System? <button class="link" data-auth="signup">Create your account</button></p>`
  :`<h2>Create your account</h2><p class="note" style="margin-bottom:22px">Step 1 of 2. Then you'll set up your profile.</p>
@@ -316,18 +330,18 @@ function dashHTML(){
  const b=bal(me.id),e=ent(me),mine=reqs.filter(r=>r.staff===me.id);
  const pendN=mine.filter(r=>r.status==="lm"||r.status==="hr").length, rej=mine.filter(r=>r.status==="declined").length;
  const up=mine.filter(r=>r.end>=TODAY&&r.status!=="declined").sort((a,b)=>a.start<b.start?-1:1).slice(0,3);
- const typeRows=[["annual",e],["sick",null],["compassionate",5],["study",5],["maternity",me.pos?65:65],["paternity",5]];
+ const typeRows=[["annual",e],["compensation","comp"],["sick",null],["compassionate",5],["study",5],["maternity",65],["paternity",5]];
  const usedT=t=>mine.filter(r=>r.type===t&&r.status==="confirmed").reduce((a,r)=>a+r.days,0), appT=t=>mine.filter(r=>r.type===t&&(r.status==="lm"||r.status==="hr")).reduce((a,r)=>a+r.days,0);
  const nh=holidays.filter(h=>h.d>=TODAY).slice(0,3);
- const lq=lmQueue();
- return `${lq.length?`<div class="card" style="margin-bottom:18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-color:var(--red);background:var(--tint)"><span class="av" style="background:var(--red);color:#fff">${ic("check")}</span><div style="flex:1"><b>${lq.length} request${lq.length>1?"s":""} waiting for your approval</b><div class="note">${lq.map(r=>esc(S(r.staff).name)+" · "+TYPES[r.type].n+", "+range(r)).join(" · ")}</div></div><button class="btn" data-page="approve">Review now</button></div>`:""}<div class="grid g4" style="margin-bottom:18px">
+ const lq=[...lmQueue(),...lmClaims()];
+ return `${lq.length?`<div class="card" style="margin-bottom:18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-color:var(--red);background:var(--tint)"><span class="av" style="background:var(--red);color:#fff">${ic("check")}</span><div style="flex:1"><b>${lq.length} request${lq.length>1?"s":""} waiting for your approval</b><div class="note">${lq.map(r=>esc(S(r.staff).name)+" · "+(r.programme?"Weekend work: "+esc(r.programme):TYPES[r.type].n)+", "+range(r)).join(" · ")}</div></div><button class="btn" data-page="approve">Review now</button></div>`:""}<div class="grid g4" style="margin-bottom:18px">
   <div class="stat hero"><span class="ic">${ic("cal")}</span><div class="l">Annual leave left</div><b>${b}</b><div class="s">${dd(used(me.id))} used of ${e}</div></div>
   <div class="stat"><span class="ic">${ic("check")}</span><div class="l">Leave taken</div><b>${used(me.id)}</b><div class="s">Annual days used this year</div></div>
   <div class="stat"><span class="ic">${ic("clock")}</span><div class="l">Pending</div><b>${pendN}</b><div class="s">Awaiting approval</div></div>
-  <div class="stat"><span class="ic">${ic("x")}</span><div class="l">Declined</div><b>${rej}</b><div class="s">This year</div></div></div>
+  <div class="stat"><span class="ic">${ic("sun")}</span><div class="l">Compensation days</div><b>${compBal(me.id)}</b><div class="s">Earned from weekend work</div></div></div>
  <div class="grid g3" style="margin-bottom:18px">
   <div class="card"><div class="h"><h2>Leave balance overview</h2><span class="note">2027 allocation</span></div><div class="scroll"><table><tr><th>Type</th><th class="r">Allowance</th><th class="r">Used</th><th class="r">Applied</th><th class="r">Remaining</th></tr>
-  ${typeRows.map(([t,a])=>`<tr><td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${TYPES[t].c};margin-right:8px"></span>${TYPES[t].n}</td><td class="r">${a===null?"With certificate":a===65?"3 months":dd(a)}</td><td class="r">${dd(usedT(t))}</td><td class="r">${dd(appT(t))}</td><td class="r"><b>${a===null||a===65?"–":dd(t==="annual"?b:a-usedT(t))}</b></td></tr>`).join("")}</table></div>
+  ${typeRows.map(([t,a])=>`<tr><td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${TYPES[t].c};margin-right:8px"></span>${TYPES[t].n}</td><td class="r">${a==="comp"?dd(compEarned(me.id))+" earned":a===null?"With certificate":a===65?"3 months":dd(a)}</td><td class="r">${dd(usedT(t))}</td><td class="r">${dd(appT(t))}</td><td class="r"><b>${a===null||a===65?"–":dd(t==="annual"?b:t==="compensation"?compBal(me.id):a-usedT(t))}</b></td></tr>`).join("")}</table></div>
   <p class="note" style="margin-top:10px">Take unused annual leave by 31 January 2028 or it is forfeited, unless your head of department requests carry-over in writing.</p></div>
   <div class="card"><div class="h"><h2>Upcoming leave</h2></div>${up.length?up.map(r=>`<div class="up ${r.status==="confirmed"?"ok":r.status==="hr"?"hr":"wa"}"><div class="a"><span>${TYPES[r.type].n}</span>${pill(r.status)}</div><div class="b">${range(r)} · ${dd(r.days)}</div></div>`).join(""):`<p class="empty">Nothing booked yet.</p><button class="btn ghost sm" data-page="apply">Plan some time off</button>`}</div>
   <div class="card"><div class="h"><h2>Next holidays</h2><button class="link" data-page="cal">Calendar</button></div>${nh.map(h=>`<div class="who" style="margin-bottom:12px"><span class="av sm" style="background:var(--red);color:#fff">${D(h.d).getDate()}</span><div><b style="font-size:14px">${esc(h.n)}</b><div class="t">${longd(h.d)}</div></div></div>`).join("")}</div></div>
@@ -351,7 +365,7 @@ function extraFor(t){
  if(t==="paternity")return `<div class="field"><label for="f_birth">Date of birth</label><input type="date" id="f_birth"><p class="note">5 working days, after the birth (Handbook 7.7.3).</p></div>`;
  if(t==="maternity")return `<p class="calc">3 months with full pay, separate from annual leave (Handbook 7.7.2).</p>`;
  if(t==="study")return `<p class="calc">5 days for exams on a programme partly sponsored by CEIBS (Handbook 7.7.5).</p>`;
- if(t==="compensation")return `<div class="field"><label for="f_hol">Public holiday you worked</label><select id="f_hol">${holidays.map(h=>`<option>${fmt(h.d)}: ${esc(h.n)}</option>`).join("")}</select><p class="note">Time off in lieu (Handbook 7.5.5).</p></div>`;
+ if(t==="compensation")return `<p class="calc">You have <b>${dd(compBal(me.id)-compPend(me.id))}</b> of compensation leave available, earned from weekend and holiday programme work. It doesn't come out of your annual leave. <button class="link" data-page="comp">Log weekend work</button></p>`;
  return ""}
 function check(){const t=v("f_type"),a=v("f_start"),b=v("f_end"),box=$("f_calc"),btn=$("f_submit"),hb=$("f_half");
  hb.innerHTML=a&&a===b&&(t==="annual"||t==="compensation")?`<label class="chk"><input type="checkbox" id="f_hd" ${window._hd?'checked':''}> Half day only</label>`:"";
@@ -360,8 +374,9 @@ function check(){const t=v("f_type"),a=v("f_start"),b=v("f_end"),box=$("f_calc")
  if(b<a){box.innerHTML=`<div class="calc bad">The end date is before the start date.</div>`;btn.disabled=true;return null}
  const w=workdays(a,b);let n=w.n;if(n===1&&$("f_hd")&&$("f_hd").checked)n=.5;
  let m=`<b>${n} working day${n===1?"":"s"}</b>`+(w.skipped.length?`. Not counted: weekends, ${w.skipped.join(", ")}.`:`. Weekends are not counted.`),cls="",ok=n>0;
- if(t==="annual"){const left=bal(me.id)-pend(me.id);if(n>left){cls="bad";ok=false;m+=`<br>You have ${dd(left)} available after pending requests.`}else m+=`<br>Balance after this request: <b>${left-n}</b> of ${ent(me)}.`}
- else m+=`<br><span class="note">${TYPES[t].n} does not reduce your annual leave.</span>`;
+ if(t==="compensation"){const left=compBal(me.id)-compPend(me.id);if(n>left){cls="bad";ok=false;m+=`<br>You have ${dd(left)} of compensation leave available. Log your weekend work first.`}else m+=`<br>Compensation days left after this request: <b>${left-n}</b>. Your annual leave is not affected.`}
+ else if(t==="annual"){const left=bal(me.id)-pend(me.id);if(n>left){cls="bad";ok=false;m+=`<br>You have ${dd(left)} available after pending requests.`}else m+=`<br>Balance after this request: <b>${left-n}</b> of ${ent(me)}.`}
+ else if(t!=="compensation")m+=`<br><span class="note">${TYPES[t].n} does not reduce your annual leave.</span>`;
  if(t==="compassionate"&&n>+v("f_rel")){cls="bad";ok=false;m+=`<br>Up to ${v("f_rel")} working days for this relationship.`}
  if(TYPES[t].max&&n>TYPES[t].max){cls="bad";ok=false;m+=`<br>${TYPES[t].n} is up to ${TYPES[t].max} working days.`}
  if(t==="sick"&&!($("f_cert")&&$("f_cert").files.length)){cls=cls||"warn";ok=false;m+=`<br>Please attach the doctor's certificate.`}
@@ -384,7 +399,21 @@ function calHTML(compact,all){
  <div class="key"><span><i style="background:var(--red)"></i>Public holiday</span><span><i style="background:var(--okb);border:1px solid var(--ok)"></i>${all?"Staff away":"My approved leave"}</span><span><i style="background:var(--wab);border:1px solid var(--wa)"></i>Pending</span></div></div>`}
 function calPageHTML(){return `<div class="grid g2"><div class="card">${calHTML(false)}</div><div class="card"><div class="h"><h2>Public holidays 2027</h2></div>${holList(false)}</div></div>`}
 function holList(admin){return `<table>${holidays.map((h,i)=>`<tr><td class="nw" style="width:1%"><b>${fmtw(h.d)}</b></td><td>${esc(h.n)}${h.note?`<div class="note">${esc(h.note)}</div>`:""}</td>${admin?`<td class="r">${h.sent?'<span class="pill p-ok">Notice sent</span>':h.d<TODAY?'<span class="note">Passed</span>':`<button class="btn ghost sm" data-hol="${i}">Prepare notice</button>`}</td>`:""}</tr>`).join("")}<tr><td class="nw"><b>25 Dec – 1 Jan</b></td><td>CEIBS Africa Christmas break<div class="note">Handbook 7.5.6</div></td>${admin?"<td></td>":""}</tr></table>`}
-function approveHTML(){const q=lmQueue();return `<div class="card">${q.length?q.map(r=>reqCard(r,"lm")).join(""):`<p class="empty">Nothing waiting for you.</p>`}${lastEmail?emailHTML(lastEmail):""}</div>`}
+function compHTML(){const mine=claims.filter(c=>c.staff===me.id).sort((a,b)=>b.id-a.id),l=lmOf(me);
+ return `<div class="grid g2"><div class="card"><div class="h"><h2>Log weekend work</h2></div>
+ <p class="note" style="margin-bottom:14px">Worked a Saturday, Sunday or public holiday for a programme? Log it here. Each day earns ${COMP_RATE} day of compensation leave once your line manager and HR confirm it. It's separate from your annual leave.</p>
+ <div class="field"><label for="w_prog">Programme or event</label><input id="w_prog" placeholder="e.g. WELA Scale weekend module"></div>
+ <div class="row"><div class="field"><label for="w_s">First day worked</label><input type="date" id="w_s" min="2027-01-01" max="2027-12-31"></div><div class="field"><label for="w_e">Last day worked</label><input type="date" id="w_e" min="2027-01-01" max="2027-12-31"></div></div>
+ <div id="w_calc"></div><button class="btn" id="w_go" disabled style="width:100%;justify-content:center">Submit for confirmation</button>
+ <p class="note" style="margin-top:10px">Goes to ${l?esc(l.name):"HR"}, then HR confirms.</p></div>
+ <div class="card"><div class="h"><h2>Your compensation leave</h2></div><div style="font-size:44px;font-weight:800;color:var(--red);letter-spacing:-1px">${compBal(me.id)}<span style="font-size:16px;color:var(--mut);font-weight:600"> days available</span></div>
+ <p class="note" style="margin-bottom:14px">${dd(compEarned(me.id))} earned · ${dd(compUsed(me.id))} used</p>
+ <button class="btn ghost sm" data-page="apply" style="margin-bottom:16px">Use compensation leave</button>
+ ${mine.length?`<div class="scroll"><table><tr><th>Programme</th><th>Days worked</th><th class="r">Earned</th><th>Status</th></tr>${mine.map(c=>`<tr><td>${esc(c.programme)}</td><td class="nw">${range(c)}</td><td class="r">${c.days}</td><td>${pill(c.status)}</td></tr>`).join("")}</table></div>`:`<p class="empty">No weekend work logged yet.</p>`}</div></div>`}
+function claimCard(c,stage){const s=S(c.staff);
+ return `<div class="req"><div class="who">${av(s)}<div style="flex:1"><b>${esc(s.name)}</b> <span class="note">· ${esc(s.pos)}</span><div class="t">Weekend work: ${esc(c.programme)} · ${range(c)} · earns ${dd(c.days)} compensation leave</div></div>${pill(c.status)}</div>
+ ${stage?`<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-claim="${stage}-ok" data-id="${c.id}">${stage==="lm"?"Confirm they worked":"Confirm and add days"}</button><button class="btn ghost sm" data-claim="${stage}-no" data-id="${c.id}">Decline</button></div>`:`<p class="note" style="margin-top:8px">Waiting for HR (Mavis Akrofi) to confirm.</p>`}</div>`}
+function approveHTML(){const q=lmQueue(),qc=lmClaims();return `<div class="card">${q.length||qc.length?q.map(r=>reqCard(r,"lm")).join("")+qc.map(c=>claimCard(c,"lm")).join(""):`<p class="empty">Nothing waiting for you.</p>`}${lastEmail?emailHTML(lastEmail):""}</div>`}
 function profileHTML(){return `<div class="card" style="max-width:640px">${setupForm(false)}<div style="height:18px"></div><div class="h"><h2>Password</h2></div><div class="row"><div class="field"><label for="p_new">New password</label><input type="password" id="p_new"></div><div class="field"><label for="p_new2">Confirm</label><input type="password" id="p_new2"></div></div><div id="p_msg"></div><button class="btn ghost" id="p_save">Change password</button></div>`}
 function reqCard(r,stage){const s=S(r.staff);
  return `<div class="req"><div class="who">${av(s)}<div style="flex:1"><b>${esc(s.name)}</b> <span class="note">· ${esc(s.pos)}</span><div class="t">${TYPES[r.type].n} · ${range(r)} · ${dd(r.days)}${r.cover?` · Urgent matters: ${esc(r.cover)}`:""}${r.cert?` · Certificate: ${esc(r.cert)}`:""}</div>${r.reason?`<div class="note" style="margin-top:4px">“${esc(r.reason)}”</div>`:""}</div>${pill(r.status)}</div>
@@ -425,7 +454,7 @@ function overHTML(){
  const signed=STAFF.length;
  return `<div class="grid g4" style="margin-bottom:18px">
   <div class="stat hero"><span class="ic">${ic("users")}</span><div class="l">Staff signed up</div><b>${signed}</b><div class="s">${invited().length} still to sign up</div></div>
-  <div class="stat"><span class="ic">${ic("clock")}</span><div class="l">Waiting for HR</div><b>${hrQueue().length}</b><div class="s">Approved by line managers</div></div>
+  <div class="stat"><span class="ic">${ic("clock")}</span><div class="l">Waiting for HR</div><b>${hrQueue().length+hrClaims().length}</b><div class="s">Approved by line managers</div></div>
   <div class="stat"><span class="ic">${ic("check")}</span><div class="l">Approved this year</div><b>${conf.length}</b><div class="s">${dd(tot)} in total</div></div>
   <div class="stat"><span class="ic">${ic("sun")}</span><div class="l">Next holiday</div><b style="font-size:22px;margin-top:14px">${esc((holidays.find(h=>h.d>=TODAY)||{}).n||"–")}</b><div class="s">${(holidays.find(h=>h.d>=TODAY)||{}).d?longd(holidays.find(h=>h.d>=TODAY).d):""}</div></div></div>
  <div class="grid g3" style="margin-bottom:18px">
@@ -434,12 +463,12 @@ function overHTML(){
   <div class="card"><div class="h"><h2>Who's away</h2></div>${away.length?away.map(r=>{const s=S(r.staff);return `<div class="who" style="margin-bottom:12px">${av(s)}<div style="flex:1"><b style="font-size:14px">${esc(s.name)}</b><div class="t">${range(r)}</div></div><span class="pill ${r.start<=TODAY?'p-ok':'p-hr'}">${r.start<=TODAY?"On leave":"Upcoming"}</span></div>`}).join(""):`<p class="empty">No one is away.</p>`}</div></div>
  <div class="grid g2"><div class="card"><div class="h"><h2>Team calendar</h2></div>${calHTML(false,true)}</div><div class="card"><div class="h"><h2>Upcoming holidays</h2><button class="link" data-page="a_hol">Send notices</button></div>${holidays.filter(h=>h.d>=TODAY).slice(0,5).map(h=>`<div class="who" style="margin-bottom:12px"><span class="av sm" style="background:var(--red);color:#fff">${D(h.d).getDate()}</span><div style="flex:1"><b style="font-size:14px">${esc(h.n)}</b><div class="t">${longd(h.d)}</div></div>${h.sent?'<span class="pill p-ok">Sent</span>':'<span class="pill p-hr">Not sent</span>'}</div>`).join("")}</div></div>`}
 function aReqHTML(){const q=hrQueue(),hr=me.id===HR;
- return `<div class="card" style="margin-bottom:18px"><div class="h"><h2>Waiting for HR confirmation (${q.length})</h2>${hr?"":'<span class="note">Only HR (Mavis) can confirm</span>'}</div>${q.length?q.map(r=>reqCard(r,hr?"hr":null)).join(""):`<p class="empty">Nothing waiting.</p>`}${lastEmail?emailHTML(lastEmail):""}</div>
+ return `<div class="card" style="margin-bottom:18px"><div class="h"><h2>Waiting for HR confirmation (${q.length+hrClaims().length})</h2>${hr?"":'<span class="note">Only HR (Mavis) can confirm</span>'}</div>${q.length||hrClaims().length?q.map(r=>reqCard(r,hr?"hr":null)).join("")+hrClaims().map(c=>claimCard(c,hr?"hr":null)).join(""):`<p class="empty">Nothing waiting.</p>`}${lastEmail?emailHTML(lastEmail):""}</div>
  <div class="card"><div class="h"><h2>All requests</h2></div>${reqTable(reqs.slice().sort((a,b)=>a.start<b.start?-1:1),true)}</div>`}
 function aStaffHTML(){const open=invited();
- return `<div class="card"><div class="scroll"><table><tr><th>Staff</th><th>Contact</th><th>Grade</th><th class="r">Allowance</th><th class="r">Taken</th><th class="r">Pending</th><th class="r">Left</th><th>Line manager</th></tr>
- ${STAFF.map(s=>`<tr><td><div class="who">${av(s)}<div><b style="font-size:14px">${esc(s.name)}</b><div class="t">${esc(s.pos)}</div></div></div></td><td class="note">${esc(s.email)}<br>${esc(s.phone)||"–"}</td><td>${PI(s.pos).g}</td><td class="r">${ent(s)}</td><td class="r">${used(s.id)}</td><td class="r">${pend(s.id)}</td><td class="r"><b>${bal(s.id)}</b></td><td>${lmOf(s)?esc(lmOf(s).name):"To be agreed"}${LINE_MGRS.includes(s.id)?'<div class="note">Line manager</div>':""}</td></tr>`).join("")}
- ${open.map(d=>`<tr><td><div class="who"><span class="av">${esc(ini(d.name))}</span><div><b style="font-size:14px">${esc(d.name)}</b><div class="t">${d.pos?esc(d.pos)+" · reports to "+esc(S(d.lm).name.split(" ")[0]):"Position not set yet"}</div></div></div></td><td class="note">${esc(d.email)}</td><td colspan="5"><span class="pill p-wa">Invited · not signed up</span></td><td></td></tr>`).join("")}</table></div>
+ return `<div class="card"><div class="scroll"><table><tr><th>Staff</th><th>Contact</th><th>Grade</th><th class="r">Allowance</th><th class="r">Taken</th><th class="r">Pending</th><th class="r">Left</th><th class="r">Comp.</th><th>Line manager</th></tr>
+ ${STAFF.map(s=>`<tr><td><div class="who">${av(s)}<div><b style="font-size:14px">${esc(s.name)}</b><div class="t">${esc(s.pos)}</div></div></div></td><td class="note">${esc(s.email)}<br>${esc(s.phone)||"–"}</td><td>${PI(s.pos).g}</td><td class="r">${ent(s)}</td><td class="r">${used(s.id)}</td><td class="r">${pend(s.id)}</td><td class="r"><b>${bal(s.id)}</b></td><td class="r">${compBal(s.id)}</td><td>${lmOf(s)?esc(lmOf(s).name):"To be agreed"}${LINE_MGRS.includes(s.id)?'<div class="note">Line manager</div>':""}</td></tr>`).join("")}
+ ${open.map(d=>`<tr><td><div class="who"><span class="av">${esc(ini(d.name))}</span><div><b style="font-size:14px">${esc(d.name)}</b><div class="t">${d.pos?esc(d.pos)+" · reports to "+esc(S(d.lm).name.split(" ")[0]):"Position not set yet"}</div></div></div></td><td class="note">${esc(d.email)}</td><td colspan="6"><span class="pill p-wa">Invited · not signed up</span></td><td></td></tr>`).join("")}</table></div>
  <div class="h" style="margin-top:18px"><h2>Add staff to the list</h2></div><p class="note" style="margin-bottom:10px">Only emails on this list can create an account.</p><div class="row"><div class="field"><label for="i_n">Full name</label><input id="i_n"></div><div class="field"><label for="i_e">Work email</label><input id="i_e" placeholder="name@ceibs.edu"></div></div><div id="i_msg"></div><button class="btn ghost sm" id="i_add">Add to staff list</button><div style="height:14px"></div>
  <p class="note">Management positions get 20 days, other staff 15 (Handbook 7.6.1). Pro rata for staff who join part-way through the year (7.6.7). Exports to Excel in the live version.</p></div>`}
 function holBody(h){const nx=nextWork(h.d);return `Dear Colleagues,
@@ -475,7 +504,8 @@ document.querySelectorAll("[data-rv]").forEach(b=>b.onclick=()=>{me=S(b.dataset.
  document.querySelectorAll("[data-eye]").forEach(b=>b.onclick=()=>{const i=$(b.dataset.eye);i.type=i.type==="password"?"text":"password";b.textContent=i.type==="password"?"Show":"Hide"});
  document.querySelectorAll("[data-auth]").forEach(b=>b.onclick=()=>{authMode=b.dataset.auth;render()});
  if($("l_go"))$("l_go").onclick=()=>{const e=v("l_email").toLowerCase(),p=$("l_pw").value,s=STAFF.find(x=>x.email.toLowerCase()===e);
-  if(!s||s.pw!==p){$("a_msg").innerHTML=`<div class="calc bad">That email and password don't match. Check them, or create your account.</div>`;return}me=s;page="dash";render()};
+  if(!s||s.pw!==p){$("a_msg").innerHTML=`<div class="calc bad">That email and password don't match. Check them, or create your account.</div>`;return}remember($("l_rem").checked,e);me=s;page="dash";render()};
+ if($("l_forgot"))$("l_forgot").onclick=()=>{const e=v("l_email");$("a_msg").innerHTML=`<div class="calc">${e?`A reset link will be sent to <b>${esc(e)}</b>.`:"Enter your work email above, then click Forgot password."} In this demo, ask HR (Mavis Akrofi) to reset it.</div>`};
  if($("c_go"))$("c_go").onclick=()=>{const e=v("c_email").toLowerCase(),p=$("c_pw").value,p2=$("c_pw2").value;let m="";
   if(!/^[^@\s]+@ceibs\.edu$/.test(e))m="Please use your @ceibs.edu work email.";else if(STAFF.some(x=>x.email.toLowerCase()===e))m="This email already has an account. Sign in instead.";else if(!DIRECTORY.some(d=>d.email===e))m="This email isn't on the CEIBS Africa staff list yet. Please ask HR (Mavis Akrofi) to add you.";else if(!okPw(p))m="Your password needs at least 8 characters, including a number.";else if(p!==p2)m="The two passwords don't match.";
   if(m){$("a_msg").innerHTML=`<div class="calc bad">${m}</div>`;return}{const d=DIRECTORY.find(d=>d.email===e)||{};prof={email:e,pw:p,name:d.name||"",pos:d.pos||"",lm:d.lm||""};}authMode="setup";render()};
@@ -492,7 +522,7 @@ document.querySelectorAll("[data-rv]").forEach(b=>b.onclick=()=>{me=S(b.dataset.
    me=rec;toastMsg="Profile saved";page="dash";render()}}
  if($("p_save"))$("p_save").onclick=()=>{const a=$("p_new").value,b=$("p_new2").value;$("p_msg").innerHTML=!okPw(a)?`<div class="calc bad">At least 8 characters, including a number.</div>`:a!==b?`<div class="calc bad">The passwords don't match.</div>`:"";if(okPw(a)&&a===b){me.pw=a;toastMsg="Password changed";render()}};
  if(!me)return;
- $("logout").onclick=()=>{me=null;authMode="login";render()};
+ $("logout").onclick=()=>{try{localStorage.removeItem("ceibsLeaveSession")}catch(e){}me=null;authMode="login";render()};
  $("bell").onclick=()=>{showNotes=!showNotes;render()};
  document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{page=b.dataset.page;lastEmail=null;showNotes=false;draftHol=null;window._hd=false;render();window.scrollTo(0,0)});
  document.querySelectorAll("[data-cal]").forEach(b=>b.onclick=()=>{calMonth=Math.min(11,Math.max(0,calMonth+ +b.dataset.cal));render()});
@@ -508,6 +538,24 @@ document.querySelectorAll("[data-rv]").forEach(b=>b.onclick=()=>{me=S(b.dataset.
   else{if(res==="ok"){r.status="confirmed";const l=lmOf(s);lastEmail=send(s.email,(l?l.email+", ":"")+"HR",`Leave approved: ${range(r)}`,confirmBody(r));notify(s.id,"check","Leave approved ✅",`${TYPES[r.type].n}, ${range(r)}, ${dd(r.days)}. Check your email for your out-of-office message.`)}
    else{r.status="declined";lastEmail=send(s.email,"","Leave request declined by HR",`Your request for ${range(r)} could not be confirmed. HR will contact you.`);notify(s.id,"x","Leave request declined",`${TYPES[r.type].n}, ${range(r)}`)}}
   toastMsg="Done";render()});
+ document.querySelectorAll("[data-claim]").forEach(b=>b.onclick=()=>{const c=claims.find(x=>x.id==b.dataset.id),[st,res]=b.dataset.claim.split("-"),s=S(c.staff);
+  if(res==="no"){c.status="declined";notify(s.id,"x","Weekend work not confirmed",`${c.programme}, ${range(c)}`)}
+  else if(st==="lm"){c.status="hr";notify(s.id,"check","Weekend work confirmed by your line manager",`${c.programme}, ${range(c)}. Now with HR.`);notify(HR,"clock","Weekend work to confirm",`${s.name}: ${c.programme}, ${dd(c.days)}`)}
+  else{c.status="confirmed";lastEmail=send(s.email,"HR","Compensation leave added: "+dd(c.days),`Dear ${esc(first(s))},
+
+Your weekend work for ${esc(c.programme)} (${range(c)}) has been confirmed.
+
+${dd(c.days)} of compensation leave ${c.days===1?"has":"have"} been added. You now have ${dd(compBal(s.id))} available. This is separate from your annual leave.
+
+HR, CEIBS Africa`);notify(s.id,"check","Compensation leave added ✅",`${dd(c.days)} added for ${c.programme}. You now have ${dd(compBal(s.id))}.`)}
+  toastMsg="Done";render()});
+ if($("w_go")){const wc=()=>{const a=v("w_s"),b2=v("w_e")||a,box=$("w_calc");if(!a){box.innerHTML="";$("w_go").disabled=true;return 0}
+   if(b2<a){box.innerHTML='<div class="calc bad">The last day is before the first day.</div>';$("w_go").disabled=true;return 0}
+   const n=weekendDays(a,b2)*COMP_RATE;box.innerHTML=n?`<div class="calc"><b>${dd(n)}</b> of compensation leave. Only Saturdays, Sundays and public holidays count.</div>`:'<div class="calc bad">These dates are normal working days. Only Saturdays, Sundays and public holidays earn compensation leave.</div>';
+   $("w_go").disabled=!(n&&v("w_prog"));return n};
+  ["w_prog","w_s","w_e"].forEach(id=>{$(id).oninput=$(id).onchange=wc});
+  $("w_go").onclick=()=>{const n=wc();if(!n)return;const l=lmOf(me);const c={id:nextClaim++,staff:me.id,programme:v("w_prog"),start:v("w_s"),end:v("w_e")||v("w_s"),days:n,status:l?"lm":"hr"};claims.push(c);
+   notify(me.id,"bell","Weekend work submitted",`${c.programme}, ${range(c)}: ${dd(n)} pending confirmation.`);if(l)notify(l.id,"clock","Weekend work to confirm",`${me.name}: ${c.programme}, ${range(c)}`);toastMsg="Weekend work submitted";render()}}
  if(!$("f_type"))return;
  const t=$("f_type"),ex=$("f_extra"),upd=()=>check();
  t.onchange=()=>{ex.innerHTML=extraFor(t.value);ex.querySelectorAll("input,select").forEach(e=>e.oninput=e.onchange=upd);upd()};
@@ -528,6 +576,6 @@ Certificate attached: ${esc(r.cert)}`:""}
   if(l)notify(l.id,"clock","New request to approve",`${me.name}: ${TYPES[r.type].n}, ${range(r)}`);
   toastMsg="Request submitted";page="mine";render()};
 }
+try{const se=localStorage.getItem("ceibsLeaveSession");const su=se&&STAFF.find(x=>x.email===se);if(su){me=su;page="dash"}}catch(e){}
 render();
-}
-</script></body></html>
+}</script></body></html>
