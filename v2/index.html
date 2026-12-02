@@ -329,7 +329,7 @@ function authHTML(){
   <div class="field"><label for="c_pw2">Confirm password</label><input id="c_pw2" type="password" autocomplete="new-password"></div>
   <div id="a_msg"></div><button class="btn" style="width:100%;justify-content:center" id="c_go">Continue</button>
   <p class="note" style="margin-top:18px;text-align:center">Already have an account? <button class="link" data-auth="login">Sign in</button></p>`;
- return `<div class="auth">${art}<div class="form" style="position:relative">${modeBtn("modebtn")}<div class="in">${authMode==="setup"?setupForm(true):form}</div></div></div>${authMode==="setup"?"":`<section class="howband" id="how"><div class="hb-in">${processHTML(true)}</div></section><footer class="foot">CEIBS Africa · 5 Monrovia Road, East Legon, Accra · Leave year 1 January – 31 December 2027</footer>`}`}
+ return `<div class="auth">${art}<div class="form" style="position:relative">${modeBtn("modebtn")}<div class="in">${authMode==="newpw"?`<h2>Choose a new password</h2><p class="note" style="margin-bottom:22px">For ${esc(session&&session.user.email||"your account")}.</p><div class="field"><label for="r_pw">New password</label><div class="pw"><input id="r_pw" type="password" autocomplete="new-password"><button data-eye="r_pw">Show</button></div><p class="note">At least 8 characters, with a number.</p></div><div class="field"><label for="r_pw2">Confirm new password</label><input id="r_pw2" type="password" autocomplete="new-password"></div><div id="a_msg"></div><button class="btn" style="width:100%;justify-content:center" id="r_go">Save new password</button>`:authMode==="setup"?setupForm(true):form}</div></div></div>${authMode==="setup"?"":`<section class="howband" id="how"><div class="hb-in">${processHTML(true)}</div></section><footer class="foot">CEIBS Africa · 5 Monrovia Road, East Legon, Accra · Leave year 1 January – 31 December 2027</footer>`}`}
 function setupForm(isNew){const ex=isNew?prof:me;const taken=new Set(STAFF.filter(s=>s!==me).map(s=>s.pos).filter(p=>!p.startsWith("Logistics")));const other=ex.pos&&!POS.some(x=>x.p===ex.pos);
  return `${isNew?`<h2>Set up your profile</h2><p class="note" style="margin-bottom:20px">Step 2 of 2. This fills in your forms and out-of-office message.</p>`:""}
  <div class="who" style="gap:16px;margin-bottom:18px"><span id="s_prevw">${ex.photo?`<img class="av lg" src="${ex.photo}" alt="">`:`<span class="av lg">${ic("user")}</span>`}</span><span class="upl btn ghost sm">Upload photo<input type="file" accept="image/*" id="s_photo"></span></div>
@@ -547,7 +547,10 @@ document.querySelectorAll("[data-rv]").forEach(b=>b.onclick=()=>{me=S(b.dataset.
   if(error){$("l_go").disabled=false;$("l_go").textContent="Sign in";$("a_msg").innerHTML=`<div class="calc bad">That email and password don't match. Check them, or create your account.</div>`;return}
   remember($("l_rem").checked,e);try{if($("l_rem").checked)localStorage.removeItem("ceibsLeaveNoRemember");else{localStorage.setItem("ceibsLeaveNoRemember","1");sessionStorage.setItem("ceibsLeaveLive","1")}}catch(x){}
   await afterSignIn()};
- if($("l_forgot"))$("l_forgot").onclick=()=>{const e=v("l_email");$("a_msg").innerHTML=`<div class="calc">To reset your password, ask HR (Mavis Akrofi) or Anna Dufie Afriyie. ${e?"":"Enter your work email above first."}</div>`};
+ if($("l_forgot"))$("l_forgot").onclick=async()=>{const e=v("l_email").toLowerCase();if(!/^[^@\s]+@ceibs\.edu$/.test(e)){$("a_msg").innerHTML='<div class="calc bad">Enter your @ceibs.edu work email above, then click Forgot password.</div>';return}
+  $("a_msg").innerHTML='<div class="calc">Sending…</div>';try{await callFn("leave-reset",{email:e});$("a_msg").innerHTML=`<div class="calc">If <b>${esc(e)}</b> has an account, a password reset link is on its way. Check your inbox (and Junk) in a minute or two.</div>`}catch(x){$("a_msg").innerHTML=`<div class="calc bad">${esc(x.message)}</div>`}};
+ if($("r_go"))$("r_go").onclick=async()=>{const a=$("r_pw").value,b=$("r_pw2").value;if(!okPw(a)){$("a_msg").innerHTML='<div class="calc bad">At least 8 characters, including a number.</div>';return}if(a!==b){$("a_msg").innerHTML='<div class="calc bad">The two passwords don\'t match.</div>';return}
+  $("r_go").disabled=true;const {error}=await SB.auth.updateUser({password:a});if(error){$("r_go").disabled=false;$("a_msg").innerHTML=`<div class="calc bad">${esc(error.message)}</div>`;return}toastMsg="New password saved";authMode="login";await afterSignIn()};
  if($("c_go"))$("c_go").onclick=async()=>{const e=v("c_email").toLowerCase(),p=$("c_pw").value,p2=$("c_pw2").value;let m="";
   if(!/^[^@\s]+@ceibs\.edu$/.test(e))m="Please use your @ceibs.edu work email.";else if(!okPw(p))m="Your password needs at least 8 characters, including a number.";else if(p!==p2)m="The two passwords don't match.";
   if(m){$("a_msg").innerHTML=`<div class="calc bad">${m}</div>`;return}
@@ -612,6 +615,10 @@ document.querySelectorAll("[data-rv]").forEach(b=>b.onclick=()=>{me=S(b.dataset.
 }
 async function afterSignIn(){await load();if(me){page="dash";authMode="login"}else if(session){const {data}=await SB.rpc("leave_my_directory");const d=(data&&data[0])||{};prof={email:session.user.email,name:d.full_name||"",pos:d.position||"",lm:d.line_manager_email||""};authMode="setup"}render()}
 $("app").innerHTML='<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;color:var(--mut)">Loading the Leave System…</div>';
-(async()=>{try{if(localStorage.getItem("ceibsLeaveNoRemember")==="1"&&!sessionStorage.getItem("ceibsLeaveLive"))await SB.auth.signOut()}catch(e){}await afterSignIn()})();
+(async()=>{const qp=new URLSearchParams(location.search),rt=qp.get("reset");
+ if(rt){history.replaceState(null,"",location.pathname);await SB.auth.signOut().catch(()=>{});const {data,error}=await SB.auth.verifyOtp({type:"recovery",token_hash:rt});
+  if(!error&&data&&data.session){session=data.session;authMode="newpw";render();return}
+  authMode="login";render();const m=$("a_msg");if(m)m.innerHTML='<div class="calc bad">That reset link has expired or was already used. Click Forgot password to get a new one.</div>';return}
+ try{if(localStorage.getItem("ceibsLeaveNoRemember")==="1"&&!sessionStorage.getItem("ceibsLeaveLive"))await SB.auth.signOut()}catch(e){}await afterSignIn()})();
 render();
 }</script></body></html>
