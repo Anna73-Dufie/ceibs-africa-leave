@@ -199,8 +199,10 @@ let reqs=[
  {id:2,staff:"nicholas",type:"annual",start:"2027-04-06",end:"2027-04-09",days:4,status:"lm",cover:"Mavis",reason:"Family visit"},
  {id:3,staff:"anna",type:"sick",start:"2027-01-19",end:"2027-01-20",days:2,status:"hr",cover:"",reason:"",cert:"medical_certificate.pdf"},
  {id:4,staff:"celestine",type:"annual",start:"2027-01-25",end:"2027-01-27",days:3,status:"confirmed",cover:"Daniel",reason:""},
- {id:5,staff:"anna",type:"annual",start:"2027-02-01",end:"2027-02-02",days:2,status:"confirmed",cover:"Sam",reason:"Personal"}];
-let nextId=6, notes=[{to:"anna",ic:"check",t:"Leave approved",b:"Your annual leave (1 – 2 Feb 2027, 2 days) has been approved.",at:"2 days ago"}], outbox=[];
+ {id:5,staff:"anna",type:"annual",start:"2027-02-01",end:"2027-02-02",days:2,status:"confirmed",cover:"Sam",reason:"Personal"},
+ {id:6,staff:"prince",type:"annual",start:"2027-03-01",end:"2027-03-05",days:5,status:"lm",cover:"Sam",reason:"Family wedding in Ho"},
+ {id:7,staff:"prince",type:"sick",start:"2027-01-11",end:"2027-01-12",days:2,status:"confirmed",cover:"",reason:"",cert:"medical_certificate.pdf"}];
+let nextId=8, notes=[{to:"samuel",ic:"clock",t:"New request to approve",b:"Prince Dela Fiador: Annual leave, Mon 1 Mar – Fri 5 Mar",at:"1 hour ago"},{to:"prince",ic:"bell",t:"Leave request submitted",b:"Your annual leave request (Mon 1 Mar – Fri 5 Mar, 5 days) has been sent to Samuel.",at:"1 hour ago"},{to:"anna",ic:"check",t:"Leave approved",b:"Your annual leave (1 – 2 Feb 2027, 2 days) has been approved.",at:"2 days ago"}], outbox=[];
 const TODAY="2027-01-18"; /* demo date inside the 2027 leave year */
 let _lastPage=null, me=null, page="dash", authMode="login", calMonth=0, toastMsg="", showNotes=false, lastEmail=null, prof={}, draftHol=null;
 const COLS=['#BB141A','#1F3A5F','#0F6E6E','#5B3A8C','#B45309','#2F2F2F'];
@@ -261,7 +263,7 @@ function render(){
 }
 function navB(id,i,label,badge){return `<button class="nav ${page===id?'on':''}" data-page="${id}">${ic(i)}<span>${label}</span>${badge?`<span class="badge">${badge}</span>`:""}</button>`}
 function topHTML(){
- const T={dash:["Welcome back, "+first(me),"Dashboard · "+(isAdmin()?"Admin":"Staff")],apply:["New leave request","Your request goes to your line manager, then HR"],mine:["My requests","Everything you have applied for in 2027"],cal:["Holidays and my leave","Public holidays 2027 and your approved days"],how:["How it works","The leave process at CEIBS Africa"],approve:["Approvals","Requests from your team waiting for you"],profile:["My profile","Your details fill in your forms and out-of-office message"],a_over:["HR overview","All staff · leave year 2027"],a_req:["Requests","Confirm requests approved by line managers"],a_staff:["Staff and balances","Master Leave Plan 2027"],a_hol:["Holidays and notices","Send the holiday notice to all staff"],a_mail:["Emails sent","Everything the system has sent"]}[page];
+ const T={dash:["Welcome back, "+first(me),"Dashboard · "+(isAdmin()?"Admin":LINE_MGRS.includes(me.id)?"Line manager":"Staff")],apply:["New leave request","Your request goes to your line manager, then HR"],mine:["My requests","Everything you have applied for in 2027"],cal:["Holidays and my leave","Public holidays 2027 and your approved days"],how:["How it works","The leave process at CEIBS Africa"],approve:["Approvals","Requests from your team waiting for you"],profile:["My profile","Your details fill in your forms and out-of-office message"],a_over:["HR overview","All staff · leave year 2027"],a_req:["Requests","Confirm requests approved by line managers"],a_staff:["Staff and balances","Master Leave Plan 2027"],a_hol:["Holidays and notices","Send the holiday notice to all staff"],a_mail:["Emails sent","Everything the system has sent"]}[page];
  const mine=notes.filter(n=>n.to===me.id);
  return `<div class="top"><div><h1>${esc(T[0])}</h1><div class="sub">${esc(T[1])}</div></div><div class="act">
   ${page!=="apply"?`<button class="btn" data-page="apply">${ic("plus")} New request</button>`:""}
@@ -320,7 +322,8 @@ function dashHTML(){
  const typeRows=[["annual",e],["sick",null],["compassionate",5],["study",5],["maternity",me.pos?65:65],["paternity",5]];
  const usedT=t=>mine.filter(r=>r.type===t&&r.status==="confirmed").reduce((a,r)=>a+r.days,0), appT=t=>mine.filter(r=>r.type===t&&(r.status==="lm"||r.status==="hr")).reduce((a,r)=>a+r.days,0);
  const nh=holidays.filter(h=>h.d>=TODAY).slice(0,3);
- return `<div class="grid g4" style="margin-bottom:18px">
+ const lq=lmQueue();
+ return `${lq.length?`<div class="card" style="margin-bottom:18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-color:var(--red);background:var(--tint)"><span class="av" style="background:var(--red);color:#fff">${ic("check")}</span><div style="flex:1"><b>${lq.length} request${lq.length>1?"s":""} waiting for your approval</b><div class="note">${lq.map(r=>esc(S(r.staff).name)+" · "+TYPES[r.type].n+", "+range(r)).join(" · ")}</div></div><button class="btn" data-page="approve">Review now</button></div>`:""}<div class="grid g4" style="margin-bottom:18px">
   <div class="stat hero"><span class="ic">${ic("cal")}</span><div class="l">Annual leave left</div><b>${b}</b><div class="s">${dd(used(me.id))} used of ${e}</div></div>
   <div class="stat"><span class="ic">${ic("check")}</span><div class="l">Leave taken</div><b>${used(me.id)}</b><div class="s">Annual days used this year</div></div>
   <div class="stat"><span class="ic">${ic("clock")}</span><div class="l">Pending</div><b>${pendN}</b><div class="s">Awaiting approval</div></div>
