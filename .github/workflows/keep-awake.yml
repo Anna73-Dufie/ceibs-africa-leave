@@ -1,0 +1,33 @@
+# Keeps the free Supabase database awake by reading from it every 3 days,
+# so the Leave System is ready whenever someone opens it.
+name: Keep database awake
+on:
+  schedule:
+    - cron: "17 6 */3 * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read from the database
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" \
+            "https://hzzrzuhpfidarhzsbgug.supabase.co/rest/v1/leave_settings?select=key&limit=1" \
+            -H "apikey: sb_publishable_Po5XMdrcIW1jw9GFYScr0Q_HgN4EWET")
+          echo "Database answered: $code"
+      # GitHub switches off scheduled jobs in repos with no commits for 60 days,
+      # so once a month this records the last check in a small file.
+      - uses: actions/checkout@v4
+        if: ${{ github.event_name == 'workflow_dispatch' || startsWith(format('{0}', github.event.schedule), '17') }}
+      - name: Monthly heartbeat
+        run: |
+          if [ "$(date -u +%d)" -le 3 ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            date -u +"%Y-%m-%dT%H:%M:%SZ" > .github/last-check.txt
+            git config user.name "keep-awake"
+            git config user.email "keep-awake@users.noreply.github.com"
+            git add .github/last-check.txt
+            git commit -m "Monthly database check" || true
+            git push || true
+          fi
