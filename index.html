@@ -203,20 +203,21 @@ const POS=[
  {p:"Logistics Officer (Driver)",g:"Other staff",area:"transport",lm:"Finance & Admin Manager"},
  {p:"Country Manager Nigeria",g:"Management",area:"Nigeria office",lm:"Executive Director"}];
 const PI=p=>POS.find(x=>x.p===p)||{p,g:"Other staff",area:"general",lm:"Executive Director"};
-const ent=s=>PI(s.pos).g==="Management"?20:15;
+let SET={};const setN=(k,d)=>{const x=+SET[k];return isFinite(x)&&SET[k]!==undefined&&SET[k]!==""?x:d};
+const ent=s=>s&&s.allow!=null?+s.allow:PI(s.pos).g==="Management"?setN("days_management",20):setN("days_staff",15);
 const LEAVE_Y=Math.max(2027,new Date().getFullYear());
 let carry=[],resetConfirm=null,resetAllConfirm=false,PREVIEW=null,REAL=null;
 const PREVIEW_MSG="Preview only: nothing was saved. Click Exit preview to work as yourself.";
 const carried=id=>carry.filter(c=>c.kind==="carryover"&&c.staff===id&&c.year===LEAVE_Y&&c.status==="approved").reduce((a,c)=>a+c.days,0);
 const adjusted=id=>carry.filter(c=>c.kind==="adjustment"&&c.staff===id&&c.year===LEAVE_Y&&c.status==="approved").reduce((a,c)=>a+c.days,0);
 const entT=s=>s?ent(s)+carried(s.id)+adjusted(s.id):0;
-const canFix=()=>!!me&&(me.email===HR_EMAIL||TESTER);
+const canFix=()=>!!me&&(me.email===HR_EMAIL||me.email==="aanna@ceibs.edu"||TESTER);
 const inYear=r=>r.counted&&String(r.start).slice(0,4)===String(LEAVE_Y);
 const SB=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,storageKey:"ceibs-leave-auth"}});
 const HR_EMAIL="amavis@ceibs.edu", ED_EMAIL="gadomdza@ceibs.edu";
-const LM_LIST=[{e:"osamuel@ceibs.edu",n:"Samuel Ocloo Dzaba",p:"Marketing & Corporate Relations Manager"},{e:"amavis@ceibs.edu",n:"Mavis Akrofi",p:"Finance & Admin Manager"},{e:"kcelestine@ceibs.edu",n:"Celestine Kumahor",p:"Experience & Events Manager"},{e:"kdaniel@ceibs.edu",n:"Daniel Kwofie",p:"Academic Services Manager"}];
-const LINE_MGRS=LM_LIST.map(x=>x.e);
-let STAFF=[],DIRECTORY=[],reqs=[],archived=[],claims=[],notes=[],outbox=[],session=null,TESTER=false;
+let LM_LIST=[{e:"osamuel@ceibs.edu",n:"Samuel Ocloo Dzaba",p:"Marketing & Corporate Relations Manager"},{e:"amavis@ceibs.edu",n:"Mavis Akrofi",p:"Finance & Admin Manager"},{e:"kcelestine@ceibs.edu",n:"Celestine Kumahor",p:"Experience & Events Manager"},{e:"kdaniel@ceibs.edu",n:"Daniel Kwofie",p:"Academic Services Manager"}];
+let LINE_MGRS=LM_LIST.map(x=>x.e);
+let audit=[],setSel="",STAFF=[],DIRECTORY=[],reqs=[],archived=[],claims=[],notes=[],outbox=[],session=null,TESTER=false;
 const realStaff=()=>STAFF.filter(s=>!String(s.id).startsWith("preview-"));
 const invited=()=>DIRECTORY.filter(d=>!realStaff().some(s=>s.email===d.email));
 const TYPES={annual:{n:"Annual leave",c:"#BB141A"},sick:{n:"Sick leave",c:"#1F6FEB"},compassionate:{n:"Compassionate leave",c:"#7C4DCC"},study:{n:"Study leave",max:5,c:"#0F8A7E"},compensation:{n:"Compensation leave",c:"#E08A00"},maternity:{n:"Maternity leave",c:"#D14D8B"},paternity:{n:"Paternity leave",max:5,c:"#3D7DD8"},other:{n:"Other",c:"#8A90A0"}};
@@ -266,7 +267,7 @@ const lmClaims=()=>claims.filter(c=>c.status==="lm"&&me&&(c.approver===me.email|
 const hrClaims=()=>claims.filter(c=>c.status==="hr"&&S(c.staff));
 const hrQueue=()=>reqs.filter(r=>r.status==="hr"&&S(r.staff));
 const rel=t=>{const s=(Date.now()-new Date(t))/1000;return s<60?"Just now":s<3600?Math.floor(s/60)+" min ago":s<86400?Math.floor(s/3600)+" h ago":new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"short"})};
-const mapP=x=>({id:x.id,name:x.full_name,pos:x.position,email:x.email,phone:x.phone||"",photo:x.photo||null,col:x.colour||"#BB141A",lm:x.line_manager_email});
+const mapP=x=>({id:x.id,name:x.full_name,pos:x.position,email:x.email,phone:x.phone||"",photo:x.photo||null,col:x.colour||"#BB141A",lm:x.line_manager_email,allow:x.allowance_override==null?null:Number(x.allowance_override)});
 const mapR=x=>({id:x.id,staff:x.staff_id,type:x.type,start:x.start_date,end:x.end_date,days:Number(x.days),status:x.status,cover:x.cover||"",reason:x.reason||"",cert:x.cert_path?x.cert_path.split("/").pop().replace(/^\d+-/,""):"",certPath:x.cert_path,approver:x.approver_email,noticeSent:x.notice_sent_at,counted:x.counted!==false});
 const mapC=x=>({id:x.id,staff:x.staff_id,programme:x.programme,start:x.start_date,end:x.end_date,days:Number(x.days),status:x.status,approver:x.approver_email});
 async function load(){
@@ -279,8 +280,12 @@ async function load(){
  holidays=(h.data||[]).map(x=>({d:x.d,n:x.name,note:x.note||"",sent:x.notice_sent}));
  {const {data:cv}=await SB.from("leave_carryover").select("*").order("id",{ascending:false});carry=(cv||[]).map(x=>({id:x.id,kind:x.kind||"carryover",staff:x.staff_id,year:x.year,days:Number(x.days),reason:x.reason||"",status:x.status,by:x.requested_by,at:x.created_at}))}
  me=STAFF.find(s=>s.id===se.user.id)||null;
- {const {data:ts}=await SB.from("leave_settings").select("value").eq("key","tester_email").maybeSingle();TESTER=!!(me&&ts&&String(ts.value).toLowerCase()===me.email)}
- if(me&&isAdmin()){const [d,e]=await Promise.all([SB.from("leave_directory").select("*").order("full_name"),SB.from("leave_emails").select("*").order("id",{ascending:false}).limit(60)]);
+ {const [st,lmr]=await Promise.all([SB.from("leave_settings").select("key,value"),SB.rpc("leave_line_managers")]);SET={};(st.data||[]).forEach(x=>SET[x.key]=x.value);
+  TESTER=!!(me&&SET.tester_email&&String(SET.tester_email).toLowerCase()===me.email);
+  TYPES.study.max=setN("days_study",5);TYPES.paternity.max=setN("days_paternity",5);
+  if(lmr&&lmr.data){LM_LIST=lmr.data.map(x=>({e:x.email,n:x.full_name,p:x.position||""}));LINE_MGRS=LM_LIST.map(x=>x.e)}}
+ if(me&&isAdmin()){const [d,e,au]=await Promise.all([SB.from("leave_directory").select("*").order("full_name"),SB.from("leave_emails").select("*").order("id",{ascending:false}).limit(60),SB.from("leave_audit").select("*").order("id",{ascending:false}).limit(30)]);
+  audit=(au.data||[]).map(x=>({by:x.done_by,what:x.what,at:x.created_at}));
   DIRECTORY=(d.data||[]).map(x=>({name:x.full_name,email:x.email,pos:x.position,lm:x.line_manager_email}));
   outbox=(e.data||[]).map(x=>({to:x.to_addr,cc:x.cc,subject:x.subject,body:x.body,at:rel(x.created_at)+(x.sent?" · sent":x.error?" · not sent: "+x.error:" · queued")}))}
  if(keepPv&&canPreview())startPreview(keepPv,true);
@@ -313,7 +318,7 @@ function render(){
  const lq=lmQueue().length+lmClaims().length,hq=hrQueue().length+hrClaims().length;
  const navs=[["dash","home","Dashboard"],["apply","plus","New request"],["mine","list","My requests"],["comp","sun","Weekend work"],["cal","cal","Holidays"],["how","grid","How it works"]];
  if(lq)navs.push(["approve","check","Approvals",lq]);
- const adm=[["a_over","grid","Overview"],["a_req","check","Requests",hq],["a_staff","users","Staff & balances"],["a_hol","sun","Holidays & notices"],["a_mail","mail","Emails sent"]];
+ const adm=[["a_over","grid","Overview"],["a_req","check","Requests",hq],["a_staff","users","Staff & balances"],["a_hol","sun","Holidays & notices"],["a_mail","mail","Emails sent"],["a_set","user","HR settings"]];
  app.innerHTML=`<div class="shell"><aside class="side"><img src="${MODE==="dark"?LOGOW:LOGO}" alt="CEIBS">
   <div class="sec">My leave</div>${navs.map(n=>navB(...n)).join("")}
   ${isAdmin()?`<div class="sec">HR back end</div>${adm.map(n=>navB(...n)).join("")}`:""}
@@ -325,7 +330,7 @@ function render(){
 }
 function navB(id,i,label,badge){return `<button class="nav ${page===id?'on':''}" data-page="${id}">${ic(i)}<span>${label}</span>${badge?`<span class="badge">${badge}</span>`:""}</button>`}
 function topHTML(){
- const T={dash:["Welcome back, "+first(me),"Dashboard · "+(isAdmin()?"Admin":LINE_MGRS.includes(me.email)?"Line manager":"Staff")],apply:["New leave request","Your request goes to your line manager, then HR"],mine:["My requests","Everything you have applied for in "+LEAVE_Y],cal:["Holidays and my leave","Public holidays 2027 and your approved days"],comp:["Weekend work","Log programme days worked on a weekend or holiday to earn compensation leave"],notice:["Leave notice","Let your colleagues know you will be away"],how:["How it works","The leave process at CEIBS Africa"],approve:["Approvals","Requests from your team waiting for you"],profile:["My profile","Your details fill in your forms and out-of-office message"],a_over:["HR overview","All staff · leave year "+LEAVE_Y],a_req:["Requests","Confirm requests approved by line managers"],a_staff:["Staff and balances","Master Leave Plan "+LEAVE_Y+" · reset and carry-over"],a_hol:["Holidays and notices","Send the holiday notice to all staff"],a_mail:["Emails sent","Everything the system has sent"]}[page];
+ const T={dash:["Welcome back, "+first(me),"Dashboard · "+(isAdmin()?"Admin":LINE_MGRS.includes(me.email)?"Line manager":"Staff")],apply:["New leave request","Your request goes to your line manager, then HR"],mine:["My requests","Everything you have applied for in "+LEAVE_Y],cal:["Holidays and my leave","Public holidays 2027 and your approved days"],comp:["Weekend work","Log programme days worked on a weekend or holiday to earn compensation leave"],notice:["Leave notice","Let your colleagues know you will be away"],how:["How it works","The leave process at CEIBS Africa"],approve:["Approvals","Requests from your team waiting for you"],profile:["My profile","Your details fill in your forms and out-of-office message"],a_over:["HR overview","All staff · leave year "+LEAVE_Y],a_req:["Requests","Confirm requests approved by line managers"],a_staff:["Staff and balances","Master Leave Plan "+LEAVE_Y+" · reset and carry-over"],a_hol:["Holidays and notices","Send the holiday notice to all staff"],a_mail:["Emails sent","Everything the system has sent"],a_set:["HR settings","Leave rules, line managers and staff details"]}[page];
  const mine=notes;
  return `<div class="top"><div><h1>${esc(T[0])}</h1><div class="sub">${esc(T[1])}</div></div><div class="act">
   ${page!=="apply"?`<button class="btn" data-page="apply">${ic("plus")} New request</button>`:""}
@@ -333,7 +338,7 @@ function topHTML(){
   ${modeBtn()}<div style="position:relative"><button class="iconbtn" id="bell" aria-label="Notifications">${ic("bell")}${mine.length?'<span class="dot"></span>':""}</button>
   ${showNotes?`<div class="pop"><div style="font-weight:800;padding:8px 10px">Notifications</div>${mine.length?mine.slice(0,6).map(n=>`<div class="n"><span class="ic">${ic(n.ic)}</span><div><b style="font-size:14px">${esc(n.t)}</b><div class="note">${esc(n.b)}</div><div class="note" style="font-size:11px">${esc(n.at)}</div></div></div>`).join(""):`<p class="empty" style="padding:10px">You're all caught up.</p>`}</div>`:""}</div>
  </div></div>`}
-function pageHTML(){return ({dash:dashHTML,apply:applyHTML,mine:mineHTML,cal:calPageHTML,approve:approveHTML,notice:noticeHTML,comp:compHTML,how:()=>`<div class="card howcard">${processHTML(true)}</div>`,profile:profileHTML,a_over:overHTML,a_req:aReqHTML,a_staff:aStaffHTML,a_hol:aHolHTML,a_mail:aMailHTML}[page]||dashHTML)()}
+function pageHTML(){return ({dash:dashHTML,apply:applyHTML,mine:mineHTML,cal:calPageHTML,approve:approveHTML,notice:noticeHTML,comp:compHTML,how:()=>`<div class="card howcard">${processHTML(true)}</div>`,profile:profileHTML,a_over:overHTML,a_req:aReqHTML,a_staff:aStaffHTML,a_hol:aHolHTML,a_mail:aMailHTML,a_set:aSetHTML}[page]||dashHTML)()}
 
 /* ---------- auth ---------- */
 function authHTML(){
@@ -383,7 +388,7 @@ function dashHTML(){
  const b=bal(me.id),e=entT(me),mine=reqs.filter(r=>r.staff===me.id&&(r.type!=="annual"||inYear(r)));
  const pendN=mine.filter(r=>r.status==="lm"||r.status==="hr").length, rej=mine.filter(r=>r.status==="declined").length;
  const up=mine.filter(r=>r.end>=TODAY&&r.status!=="declined").sort((a,b)=>a.start<b.start?-1:1).slice(0,3);
- const typeRows=[["annual",e],["compensation","comp"],["sick",null],["compassionate",5],["study",5],["maternity",65],["paternity",5]];
+ const typeRows=[["annual",e],["compensation","comp"],["sick",null],["compassionate",5],["study",TYPES.study.max],["maternity",65],["paternity",TYPES.paternity.max]];
  const usedT=t=>mine.filter(r=>r.type===t&&r.status==="confirmed").reduce((a,r)=>a+r.days,0), appT=t=>mine.filter(r=>r.type===t&&(r.status==="lm"||r.status==="hr")).reduce((a,r)=>a+r.days,0);
  const nh=holidays.filter(h=>h.d>=TODAY).slice(0,3);
  const lq=[...lmQueue(),...lmClaims()];
@@ -587,6 +592,29 @@ function aHolHTML(){const h=draftHol!==null?holidays[draftHol]:null;
  ${emailHTML({to:"All staff ("+Math.max(0,STAFF.length-1)+")",cc:"Prof. Gordon Kwesi Adomdza",subject:`${h.n} Holiday`,body:holBody(h)})}
  <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn" id="h_send">${ic("mail")} Send to all staff</button><button class="btn ghost" id="h_cancel">Cancel</button></div>`
  :`<p class="note" style="margin-bottom:12px">Each upcoming holiday already has a notice drafted in Mavis's template. Open one to check it, then send.</p>${holidays.map((x,i)=>[x,i]).filter(([x])=>!x.sent&&x.d>=TODAY).map(([x,i])=>`<div class="req" style="display:flex;gap:12px;align-items:center"><span class="av sm" style="background:var(--red);color:#fff">${ic("mail")}</span><div style="flex:1"><b style="font-size:14px">${esc(x.n)} Holiday</b><div class="t">Draft · to all staff · ${longd(x.d)}</div></div><button class="btn ghost sm" data-hol="${i}">Open draft</button></div>`).join("")||'<p class="empty">All notices sent.</p>'}<label class="chk" style="margin-top:6px"><input type="checkbox" checked id="h_auto"> Send each notice automatically 3 working days before the holiday</label><p class="note">In the live version HR can leave this on, or send each one by hand.</p>`}</div></div>`}
+function aSetHTML(){const fix=canFix(),dis=fix?"":"disabled";
+ const dir=DIRECTORY.slice().sort((a,b)=>a.name<b.name?-1:1);if(!setSel&&dir.length)setSel=dir[0].email;
+ const d=dir.find(x=>x.email===setSel)||{},pf=realStaff().find(x=>x.email===setSel);const cur={pos:(pf&&pf.pos)||d.pos||"",lm:(pf?pf.lm:d.lm)||"",allow:pf&&pf.allow!=null?pf.allow:""};
+ const lmOpts=LM_LIST.filter(x=>x.e!==setSel).map(x=>`<option value="${x.e}" ${cur.lm===x.e?"selected":""}>${esc(x.n)}</option>`).join("")+(setSel!==ED_EMAIL?`<option value="${ED_EMAIL}" ${cur.lm===ED_EMAIL?"selected":""}>Prof. Gordon Kwesi Adomdza (Executive Director)</option>`:"");
+ const posOpts=POS.map(x=>`<option ${cur.pos===x.p?"selected":""}>${esc(x.p)}</option>`).join("")+(cur.pos&&!POS.some(x=>x.p===cur.pos)?`<option selected>${esc(cur.pos)}</option>`:"");
+ return `${fix?"":`<div class="calc" style="margin-bottom:16px">View only. HR (Mavis) makes changes here.</div>`}
+ <div class="grid g2" style="margin-bottom:18px">
+ <div class="card"><div class="h"><h2>Leave rules</h2><span class="note">Applies to everyone</span></div>
+  <div class="row"><div class="field"><label for="r_m">Annual leave · management (days)</label><input id="r_m" type="number" min="1" max="40" value="${setN("days_management",20)}" ${dis}></div><div class="field"><label for="r_s">Annual leave · other staff (days)</label><input id="r_s" type="number" min="1" max="40" value="${setN("days_staff",15)}" ${dis}></div></div>
+  <div class="row"><div class="field"><label for="r_st">Study leave · up to (days)</label><input id="r_st" type="number" min="0" max="30" value="${setN("days_study",5)}" ${dis}></div><div class="field"><label for="r_p">Paternity leave · up to (days)</label><input id="r_p" type="number" min="0" max="30" value="${setN("days_paternity",5)}" ${dis}></div></div>
+  <p class="note" style="margin-bottom:10px">Changes update everyone's allowance straight away. Compassionate (by relationship) and maternity leave follow the Handbook.</p>
+  ${fix?`<button class="btn sm" id="r_go">Save leave rules</button>`:""}</div>
+ <div class="card"><div class="h"><h2>Line managers</h2><span class="note">Prof approves line managers</span></div>
+  <p class="note" style="margin-bottom:10px">Tick who can approve leave for their team. Staff choose from this list when they set up their profile.</p>
+  <div style="columns:2;column-gap:18px">${dir.filter(x=>x.email!==ED_EMAIL).map(x=>`<label style="display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:14px;break-inside:avoid"><input type="checkbox" class="lmc" value="${x.email}" ${LINE_MGRS.includes(x.email)?"checked":""} ${dis} style="width:auto">${esc(x.name)}</label>`).join("")}</div>
+  ${fix?`<button class="btn sm" id="lm_go" style="margin-top:8px">Save line managers</button>`:""}</div></div>
+ <div class="card" style="margin-bottom:18px"><div class="h"><h2>Staff details</h2><span class="note">Position, line manager and allowance</span></div>
+  <div class="row"><div class="field"><label for="sd_p">Staff member</label><select id="sd_p">${dir.map(x=>`<option value="${x.email}" ${x.email===setSel?"selected":""}>${esc(x.name)}${realStaff().some(s=>s.email===x.email)?"":" (not signed up)"}</option>`).join("")}</select></div></div>
+  <div class="row"><div class="field"><label for="sd_pos">Position</label><select id="sd_pos" ${dis}><option value="">Choose…</option>${posOpts}</select></div><div class="field"><label for="sd_lm">Line manager</label><select id="sd_lm" ${dis}><option value="">${cur.pos==="Executive Director"?"None (Executive Director)":"Choose…"}</option>${lmOpts}</select></div></div>
+  <div class="row"><div class="field" style="max-width:260px"><label for="sd_a">Annual leave allowance (days)</label><input id="sd_a" type="number" min="0" max="40" step="1" value="${cur.allow}" placeholder="Standard: ${pf?ent({...pf,allow:null}):PI(cur.pos).g==="Management"?setN("days_management",20):setN("days_staff",15)}" ${dis}></div></div>
+  <p class="note" style="margin-bottom:10px">Leave the allowance empty to use the standard for their grade. Enter a whole number for a pro rata new joiner or an agreed exception.${pf?"":" They have not signed up yet: the allowance can be set once they have an account."}</p>
+  <div id="sd_msg"></div>${fix?`<button class="btn sm" id="sd_go">Save staff details</button>`:""}</div>
+ <div class="card"><div class="h"><h2>Change log</h2><span class="note">Every settings change, with who made it</span></div>${audit.length?`<div class="scroll"><table><tr><th>When</th><th>By</th><th>Change</th></tr>${audit.map(a=>`<tr><td class="nw">${fmt(String(a.at).slice(0,10))}</td><td class="nw">${esc(String(a.by).split("@")[0])}</td><td>${esc(a.what)}</td></tr>`).join("")}</table></div>`:'<p class="empty">No changes yet.</p>'}</div>`}
 function aMailHTML(){return `<div class="card">${outbox.length?outbox.map(e=>`<div style="margin-bottom:14px">${emailHTML(e)}</div>`).join(""):`<p class="empty">No emails sent yet in this session. Approve a request or send a holiday notice and it appears here.</p>`}</div>`}
 
 /* ---------- photo ---------- */
@@ -656,6 +684,10 @@ document.querySelectorAll("[data-rv]").forEach(b=>b.onclick=()=>{me=S(b.dataset.
  if($("co_go"))$("co_go").onclick=()=>{const d=+v("co_d"),r=v("co_r");if(!(d>0)||r.length<10){$("co_msg").innerHTML='<div class="calc bad">Add the number of days and a short reason.</div>';return}act(()=>rpc("leave_request_carryover",{p_days:d,p_reason:r}),"Carry-over request sent to HR")};
  if($("pv"))$("pv").onchange=e=>{const x=e.target.value;if(x)startPreview(x);else stopPreview()};
  if($("pv_exit"))$("pv_exit").onclick=()=>stopPreview();
+ if($("r_go"))$("r_go").onclick=()=>act(()=>rpc("leave_save_rules",{p_mgmt:+v("r_m"),p_staff:+v("r_s"),p_study:+v("r_st"),p_paternity:+v("r_p")}),"Leave rules saved");
+ if($("lm_go"))$("lm_go").onclick=()=>act(()=>rpc("leave_save_line_managers",{p_emails:[...document.querySelectorAll(".lmc:checked")].map(x=>x.value)}),"Line managers saved");
+ if($("sd_p"))$("sd_p").onchange=e=>{setSel=e.target.value;render()};
+ if($("sd_go"))$("sd_go").onclick=()=>{const a=v("sd_a");if(a!==""&&!Number.isInteger(+a)){$("sd_msg").innerHTML='<div class="calc bad">Please use whole days for the allowance, for example 11.</div>';return}act(()=>rpc("leave_hr_update_staff",{p_email:setSel,p_position:v("sd_pos"),p_lm:v("sd_lm"),p_allowance:a===""?null:+a}),"Staff details saved")};
  if($("i_add"))$("i_add").onclick=()=>{const n=v("i_n"),e=v("i_e").toLowerCase();if(!n||!/^[^@\s]+@ceibs\.edu$/.test(e)){$("i_msg").innerHTML='<div class="calc bad">Add a name and a @ceibs.edu email.</div>';return}
   act(async()=>{const {error}=await SB.from("leave_directory").upsert({email:e,full_name:n});if(error)throw new Error(error.message)},n+" added. They can now create an account.")};
  if($("h_add"))$("h_add").onclick=()=>{const d=v("h_d"),n=v("h_n");if(!d||!n)return;
