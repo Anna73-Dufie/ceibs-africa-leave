@@ -143,6 +143,7 @@ tr:last-child td{border-bottom:0}
  .st{display:flex;gap:16px;text-align:left;padding-bottom:16px}.st .num{margin:0;flex:none}.st .sb{height:auto;flex:1}
  .pics{grid-template-columns:1fr}.outc{grid-template-columns:1fr}
 }
+.mbar,.tabbar{display:none}
 @media(max-width:820px){
  .shell{grid-template-columns:1fr}
  .side{position:fixed;bottom:0;top:auto;left:0;right:0;height:auto;flex-direction:row;padding:6px;border-right:0;border-top:1px solid var(--line);z-index:30;overflow-x:auto;gap:2px}
@@ -151,9 +152,50 @@ tr:last-child td{border-bottom:0}
  main{padding-bottom:110px}
  .auth{grid-template-columns:1fr}.auth .art{padding:28px 22px 0}.hero-pic{width:min(100%,340px)}.fc1{left:-6px;width:160px}.fc1 b{font-size:24px}.fc2{right:-6px;width:200px}
  .g11,.row{grid-template-columns:1fr}
- .pop{width:min(340px,90vw)}
+ .pop{width:min(340px,92vw);position:fixed;right:4vw;top:118px}
+ .side{display:none}
+ main{padding:0 14px calc(96px + env(safe-area-inset-bottom))}
+ .mbar{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:25;margin:0 -14px 14px;padding:10px 14px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+ .mbar img{height:24px}.mav{border:0;background:none;padding:0;border-radius:50%}
+ .top{margin-bottom:16px;gap:10px;flex-wrap:nowrap;align-items:flex-start}
+ .top h1{font-size:21px}.top .sub{font-size:12px;line-height:1.35}
+ .top .act{gap:8px}.top .act>.btn,.top .act .pvsel{display:none}
+ .top .act .iconbtn{width:38px;height:38px}
+ .card{padding:16px;border-radius:16px}
+ .grid{gap:12px}.g4,.g3{margin-bottom:12px!important}
+ .stat{padding:14px;border-radius:16px}.stat b{font-size:26px;margin:6px 0 0}.stat .l{font-size:12px;padding-right:34px}.stat .s{font-size:11.5px}.stat .ic{width:30px;height:30px;top:12px;right:12px}.stat .ic svg{width:16px;height:16px}
+ main>.card[style*="flex-wrap"]>.btn,main>.calc>.btn{width:100%;justify-content:center}
+ .tabbar{display:flex;position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:40;background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:0 10px 30px rgba(20,24,35,.16);padding:6px;justify-content:space-around;align-items:center}
+ .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;color:#7A808E;font-size:11px;font-weight:600;padding:7px 2px;border-radius:14px;position:relative}
+ .tab svg{width:22px;height:22px}.tab.on{color:var(--red)}
+ .tab.fab{flex:0 0 auto;width:54px;height:54px;border-radius:50%;background:var(--red);color:#fff;margin-top:-26px;box-shadow:0 8px 18px rgba(187,20,26,.35);justify-content:center}
+ .tab.fab svg{width:26px;height:26px}.tab.fab.on{color:#fff}
+ .tab .badge,.mi .badge{position:absolute;top:2px;right:calc(50% - 20px);margin:0;font-style:normal}
+ .sheet-bg{position:fixed;inset:0;background:rgba(10,12,18,.45);z-index:50;animation:fd .2s}
+ .sheet{position:fixed;left:0;right:0;bottom:0;z-index:51;background:#fff;border-radius:22px 22px 0 0;padding:10px 16px calc(18px + env(safe-area-inset-bottom));max-height:86vh;overflow-y:auto;animation:up .25s ease}
+ .sheet .grab{width:42px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
+ .sheet .sec{font-size:11px;font-weight:700;color:#A0A5B1;margin:14px 4px 8px;text-transform:uppercase;letter-spacing:.4px}
+ .mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+ .mi{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;border:1px solid var(--line);border-radius:14px;background:none;color:var(--ink);font-size:12px;font-weight:600;text-align:center;position:relative}
+ .mi svg{width:22px;height:22px;color:var(--red)}.mi.on{background:var(--tint);border-color:var(--red)}
+ @keyframes up{from{transform:translateY(100%)}}@keyframes fd{from{opacity:0}}
+ table.rt,table.rt tbody,table.rt tr,table.rt td{display:block;width:100%}
+ table.rt tr:first-child{display:none}
+ table.rt tr{padding:12px 0;border-bottom:1px solid var(--line)}table.rt tr:last-child{border-bottom:0}
+ table.rt td{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:4px 0;border:0;text-align:right;font-size:14px}
+ table.rt td::before{content:attr(data-l);color:var(--mut);font-size:12.5px;font-weight:600;text-align:left;flex:none}
+ table.rt td:not([data-l])::before,table.rt td[data-l=""]::before{display:none}
+ table.rt td:first-child{justify-content:flex-start;text-align:left;font-weight:700;padding-bottom:6px}
+ table.rt td:first-child::before{display:none}
+ table.rt td.r{text-align:right}table.rt td:empty{display:none}
+ .scroll{overflow:visible}
+ table.rt.bal tr{display:flex;align-items:center;justify-content:space-between;padding:11px 0}
+ table.rt.bal td{width:auto;padding:0}
+ table.rt.bal td:not(:first-child):not(:last-child){display:none}
+ table.rt.bal td:first-child{padding:0;font-weight:600}
+ table.rt.bal td:last-child::before{content:"Left";margin-right:8px}
 }
-@media(max-width:520px){.g4{grid-template-columns:1fr 1fr}.stat b{font-size:28px}.top h1{font-size:22px}}
+@media(max-width:520px){.g4{grid-template-columns:1fr 1fr}}
 @media(prefers-reduced-motion:no-preference){main.enter .card,main.enter .stat{animation:in .35s ease both}@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1}}.fc{animation:fl 5s ease-in-out infinite}.fc2{animation-delay:-2.5s}@keyframes fl{50%{transform:translateY(-6px)}}}
 
 :root[data-mode=dark]{color-scheme:dark;--ink:#E9EBF1;--mut:#9CA3B2;--line:#272C37;--bg:#0D1015;--okb:#10301F;--ok:#4CC98A;--wab:#382709;--wa:#F2B24C;--nob:#3B1417;--no:#FF7A80}
@@ -161,6 +203,7 @@ tr:last-child td{border-bottom:0}
 [data-mode=dark] .btn.ghost,[data-mode=dark] .iconbtn{border-color:#2E3442}
 [data-mode=dark] input,[data-mode=dark] select,[data-mode=dark] textarea{background:#0F1218;border-color:#2E3442;color:var(--ink);-webkit-text-fill-color:var(--ink)}
 [data-mode=dark] select option{background:#161A22;color:var(--ink)}
+[data-mode=dark] .tabbar,[data-mode=dark] .sheet{background:#161A22;border-color:#272C37}
 [data-mode=dark] .pvsel{background:#161A22;border-color:#2E3442;color:var(--ink)}[data-mode=dark] .pvsel select{background:transparent}
 [data-mode=dark] input::placeholder,[data-mode=dark] textarea::placeholder{color:#6B7282;-webkit-text-fill-color:#6B7282}
 [data-mode=dark] .calc,[data-mode=dark] .email .eh,[data-mode=dark] .ooo,[data-mode=dark] .flow span,[data-mode=dark] .stat .ic,[data-mode=dark] .nav:hover{background:#1E232D}
@@ -217,7 +260,7 @@ const SB=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,storageK
 const HR_EMAIL="amavis@ceibs.edu", ED_EMAIL="gadomdza@ceibs.edu";
 let LM_LIST=[{e:"osamuel@ceibs.edu",n:"Samuel Ocloo Dzaba",p:"Marketing & Corporate Relations Manager"},{e:"amavis@ceibs.edu",n:"Mavis Akrofi",p:"Finance & Admin Manager"},{e:"kcelestine@ceibs.edu",n:"Celestine Kumahor",p:"Experience & Events Manager"},{e:"kdaniel@ceibs.edu",n:"Daniel Kwofie",p:"Academic Services Manager"}];
 let LINE_MGRS=LM_LIST.map(x=>x.e);
-let audit=[],setSel="",showArch=false,STAFF=[],DIRECTORY=[],reqs=[],archived=[],claims=[],notes=[],outbox=[],session=null,TESTER=false;
+let audit=[],setSel="",showArch=false,moreOpen=false,STAFF=[],DIRECTORY=[],reqs=[],archived=[],claims=[],notes=[],outbox=[],session=null,TESTER=false;
 const realStaff=()=>STAFF.filter(s=>!String(s.id).startsWith("preview-"));
 const invited=()=>DIRECTORY.filter(d=>!realStaff().some(s=>s.email===d.email));
 const TYPES={annual:{n:"Annual leave",c:"#BB141A"},sick:{n:"Sick leave",c:"#1F6FEB"},compassionate:{n:"Compassionate leave",c:"#7C4DCC"},study:{n:"Study leave",max:5,c:"#0F8A7E"},compensation:{n:"Compensation leave",c:"#E08A00"},maternity:{n:"Maternity leave",c:"#D14D8B"},paternity:{n:"Paternity leave",max:5,c:"#3D7DD8"},other:{n:"Other",c:"#8A90A0"}};
@@ -324,10 +367,21 @@ function render(){
   ${isAdmin()?`<div class="sec">HR back end</div>${adm.map(n=>navB(...n)).join("")}`:""}
   ${navB("profile","user","My profile")}
   <div class="me">${av(me,"sm")}<div style="font-size:13px;line-height:1.3;flex:1"><b>${esc(first(me)==="Prof"?me.name:me.name.split(" ")[0])}</b><br><span class="note" style="font-size:12px">${esc(me.pos)}</span></div><button class="iconbtn" style="width:36px;height:36px" id="logout" title="Sign out">${ic("out")}</button></div>
- </aside><main class="${_lastPage!==page?"enter":""}">${topHTML()}${previewBar()}${page==="dash"||page==="a_over"?dueBanner():""}${pageHTML()}</main></div>${toastMsg?`<div class="toast">${esc(toastMsg)}</div>`:""}`;
+ </aside><main class="${_lastPage!==page?"enter":""}"><div class="mbar"><img src="${MODE==="dark"?LOGOW:LOGO}" alt="CEIBS"><button class="mav" id="more_av" aria-label="Menu">${av(me,"sm")}</button></div>${topHTML()}${previewBar()}${page==="dash"||page==="a_over"?dueBanner():""}${pageHTML()}</main></div>
+ ${tabbarHTML(navs,adm,lq,hq)}${toastMsg?`<div class="toast">${esc(toastMsg)}</div>`:""}`;
  bind();_lastPage=page;
  if(toastMsg){setTimeout(()=>{toastMsg="";const t=document.querySelector(".toast");if(t)t.remove()},2600)}
 }
+function tabbarHTML(navs,adm,lq,hq){const t=(id,i,l,b)=>`<button class="tab ${page===id?"on":""}" data-page="${id}">${ic(i)}<span>${l}</span>${b?`<i class="badge">${b}</i>`:""}</button>`;
+ const inMain=["dash","mine","apply","cal"].includes(page),bad=lq+(isAdmin()?hq:0);
+ const item=n=>`<button class="mi ${page===n[0]?"on":""}" data-page="${n[0]}">${ic(n[1])}<span>${n[2]}</span>${n[3]?`<i class="badge">${n[3]}</i>`:""}</button>`;
+ return `<nav class="tabbar">${t("dash","home","Home")}${t("mine","list","Requests")}<button class="tab fab ${page==="apply"?"on":""}" data-page="apply" aria-label="New request">${ic("plus")}</button>${t("cal","cal","Holidays")}<button class="tab ${!inMain?"on":""}" id="more_t">${ic("grid")}<span>More</span>${bad?`<i class="badge">${bad}</i>`:""}</button></nav>
+ ${moreOpen?`<div class="sheet-bg" id="more_x"></div><div class="sheet" role="dialog" aria-label="Menu"><div class="grab"></div>
+  <div class="who" style="padding:4px 6px 14px">${av(me)}<div style="flex:1"><b>${esc(me.name)}</b><div class="note">${esc(me.pos)}</div></div>${modeBtn()}</div>
+  <div class="sec">My leave</div><div class="mgrid">${navs.filter(n=>!["dash","mine","apply","cal"].includes(n[0])).map(item).join("")}${item(["profile","user","My profile"])}</div>
+  ${isAdmin()?`<div class="sec">HR back end</div><div class="mgrid">${adm.map(item).join("")}</div>`:""}
+  ${canPreview()?`<div class="sec">Preview as</div><select id="pv_m" style="width:100%"><option value="">Myself</option><option value="amavis@ceibs.edu" ${PREVIEW==="amavis@ceibs.edu"?"selected":""}>Mavis · HR</option><option value="gadomdza@ceibs.edu" ${PREVIEW==="gadomdza@ceibs.edu"?"selected":""}>Prof · Executive Director</option></select>`:""}
+  <button class="btn ghost" id="logout_m" style="width:100%;justify-content:center;margin-top:16px">${ic("out")} Sign out</button></div>`:""}`}
 function navB(id,i,label,badge){return `<button class="nav ${page===id?'on':''}" data-page="${id}">${ic(i)}<span>${label}</span>${badge?`<span class="badge">${badge}</span>`:""}</button>`}
 function topHTML(){
  const T={dash:["Welcome back, "+first(me),"Dashboard · "+(isAdmin()?"Admin":LINE_MGRS.includes(me.email)?"Line manager":"Staff")],apply:["New leave request","Your request goes to your line manager, then HR"],mine:["My requests","Everything you have applied for in "+LEAVE_Y],cal:["Holidays and my leave","Public holidays 2027 and your approved days"],comp:["Weekend work","Log programme days worked on a weekend or holiday to earn compensation leave"],notice:["Leave notice","Let your colleagues know you will be away"],how:["How it works","The leave process at CEIBS Africa"],approve:["Approvals","Requests from your team waiting for you"],profile:["My profile","Your details fill in your forms and out-of-office message"],a_over:["HR overview","All staff · leave year "+LEAVE_Y],a_req:["Requests","Confirm requests approved by line managers"],a_staff:["Staff and balances","Master Leave Plan "+LEAVE_Y+" · reset and carry-over"],a_hol:["Holidays and notices","Send the holiday notice to all staff"],a_mail:["Emails sent","Everything the system has sent"],a_set:["HR settings","Leave rules, line managers and staff details"]}[page];
@@ -398,7 +452,7 @@ function dashHTML(){
   <div class="stat"><span class="ic">${ic("clock")}</span><div class="l">Pending</div><b>${pendN}</b><div class="s">Awaiting approval</div></div>
   <div class="stat"><span class="ic">${ic("sun")}</span><div class="l">Compensation days</div><b>${compBal(me.id)}</b><div class="s">Earned from weekend work</div></div></div>
  <div class="grid g3" style="margin-bottom:18px">
-  <div class="card"><div class="h"><h2>Leave balance overview</h2><span class="note">${LEAVE_Y} allocation${carried(me.id)?` · includes ${dd(carried(me.id))} carried over`:""}</span></div><div class="scroll"><table><tr><th>Type</th><th class="r">Allowance</th><th class="r">Used</th><th class="r">Applied</th><th class="r">Remaining</th></tr>
+  <div class="card"><div class="h"><h2>Leave balance overview</h2><span class="note">${LEAVE_Y} allocation${carried(me.id)?` · includes ${dd(carried(me.id))} carried over`:""}</span></div><div class="scroll"><table class="bal"><tr><th>Type</th><th class="r">Allowance</th><th class="r">Used</th><th class="r">Applied</th><th class="r">Remaining</th></tr>
   ${typeRows.map(([t,a])=>`<tr><td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${TYPES[t].c};margin-right:8px"></span>${TYPES[t].n}</td><td class="r">${a==="comp"?dd(compEarned(me.id))+" earned":a===null?"With certificate":a===65?"3 months":dd(a)}</td><td class="r">${dd(usedT(t))}</td><td class="r">${dd(appT(t))}</td><td class="r"><b>${a===null||a===65?"–":dd(t==="annual"?b:t==="compensation"?compBal(me.id):a-usedT(t))}</b></td></tr>`).join("")}</table></div>
   <p class="note" style="margin-top:10px">Your annual leave goes back to the full allowance on 1 January each year. Unused days are forfeited unless HR approves a carry-over. <button class="link" data-page="mine">Request carry-over</button></p></div>
   <div class="card"><div class="h"><h2>Upcoming leave</h2></div>${up.length?up.map(r=>`<div class="up ${r.status==="confirmed"?"ok":r.status==="hr"?"hr":"wa"}"><div class="a"><span>${TYPES[r.type].n}</span>${pill(r.status)}</div><div class="b">${range(r)} · ${dd(r.days)}</div>${r.status==="confirmed"?`<button class="link" style="margin-top:6px;font-size:13px" data-notice="${r.id}">${r.noticeSent?"Leave notice sent":"Prepare leave notice"}</button>`:""}</div>`).join(""):`<p class="empty">Nothing booked yet.</p><button class="btn ghost sm" data-page="apply">Plan some time off</button>`}</div>
@@ -688,6 +742,13 @@ document.querySelectorAll("[data-rv]").forEach(b=>b.onclick=()=>{me=S(b.dataset.
  if($("lm_go"))$("lm_go").onclick=()=>act(()=>rpc("leave_save_line_managers",{p_emails:[...document.querySelectorAll(".lmc:checked")].map(x=>x.value)}),"Line managers saved");
  if($("sd_p"))$("sd_p").onchange=e=>{setSel=e.target.value;render()};
  if($("sd_go"))$("sd_go").onclick=()=>{const a=v("sd_a");if(a!==""&&!Number.isInteger(+a*2)){$("sd_msg").innerHTML='<div class="calc bad">Use whole or half days for the allowance, for example 11 or 11.5.</div>';return}act(()=>rpc("leave_hr_update_staff",{p_email:setSel,p_position:v("sd_pos"),p_lm:v("sd_lm"),p_allowance:a===""?null:+a}),"Staff details saved")};
+ if($("more_t"))$("more_t").onclick=()=>{moreOpen=!moreOpen;render()};
+ if($("more_av"))$("more_av").onclick=()=>{moreOpen=true;render()};
+ if($("more_x"))$("more_x").onclick=()=>{moreOpen=false;render()};
+ if($("pv_m"))$("pv_m").onchange=e=>{moreOpen=false;const x=e.target.value;if(x)startPreview(x);else stopPreview()};
+ if($("logout_m")&&$("logout"))$("logout_m").onclick=()=>{moreOpen=false;$("logout").click()};
+ document.querySelectorAll(".sheet [data-page],.tabbar [data-page]").forEach(b=>b.addEventListener("click",()=>{moreOpen=false},true));
+ if(matchMedia("(max-width:820px)").matches)document.querySelectorAll("main table").forEach(tb=>{const hs=[...tb.querySelectorAll("tr:first-child th")].map(h=>h.textContent.trim());if(!hs.length)return;tb.classList.add("rt");tb.querySelectorAll("tr").forEach((tr,ri)=>{if(!ri)return;[...tr.children].forEach((td,i)=>{if(hs[i])td.setAttribute("data-l",hs[i])})})});
  if($("i_add"))$("i_add").onclick=()=>{const n=v("i_n"),e=v("i_e").toLowerCase();if(!n||!/^[^@\s]+@ceibs\.edu$/.test(e)){$("i_msg").innerHTML='<div class="calc bad">Add a name and a @ceibs.edu email.</div>';return}
   act(async()=>{const {error}=await SB.from("leave_directory").upsert({email:e,full_name:n});if(error)throw new Error(error.message)},n+" added. They can now create an account.")};
  if($("h_add"))$("h_add").onclick=()=>{const d=v("h_d"),n=v("h_n");if(!d||!n)return;
