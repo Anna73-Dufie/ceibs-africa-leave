@@ -203,7 +203,8 @@ const POS=[
 const PI=p=>POS.find(x=>x.p===p)||{p,g:"Other staff",area:"general",lm:"Executive Director"};
 const ent=s=>PI(s.pos).g==="Management"?20:15;
 const LEAVE_Y=Math.max(2027,new Date().getFullYear());
-let carry=[],resetConfirm=null,resetAllConfirm=false;
+let carry=[],resetConfirm=null,resetAllConfirm=false,PREVIEW=null,REAL=null;
+const PREVIEW_MSG="Preview only: nothing was saved. Click Exit preview to work as yourself.";
 const carried=id=>carry.filter(c=>c.staff===id&&c.year===LEAVE_Y&&c.status==="approved").reduce((a,c)=>a+c.days,0);
 const entT=s=>s?ent(s)+carried(s.id):0;
 const inYear=r=>r.counted&&String(r.start).slice(0,4)===String(LEAVE_Y);
@@ -265,6 +266,7 @@ const mapR=x=>({id:x.id,staff:x.staff_id,type:x.type,start:x.start_date,end:x.en
 const mapC=x=>({id:x.id,staff:x.staff_id,programme:x.programme,start:x.start_date,end:x.end_date,days:Number(x.days),status:x.status,approver:x.approver_email});
 async function load(){
  const {data:{session:se}}=await SB.auth.getSession();session=se;
+ const keepPv=PREVIEW;if(REAL)stopPreview(true);
  if(!se){me=null;return}
  const [p,r,c,n,h]=await Promise.all([SB.from("leave_profiles").select("*"),SB.from("leave_requests").select("*").order("start_date"),SB.from("leave_claims").select("*").order("start_date"),SB.from("leave_notifications").select("*").order("created_at",{ascending:false}).limit(30),SB.from("leave_holidays").select("*").order("d")]);
  STAFF=(p.data||[]).map(mapP);reqs=(r.data||[]).map(mapR);claims=(c.data||[]).map(mapC);
@@ -276,11 +278,23 @@ async function load(){
  if(me&&isAdmin()){const [d,e]=await Promise.all([SB.from("leave_directory").select("*").order("full_name"),SB.from("leave_emails").select("*").order("id",{ascending:false}).limit(60)]);
   DIRECTORY=(d.data||[]).map(x=>({name:x.full_name,email:x.email,pos:x.position,lm:x.line_manager_email}));
   outbox=(e.data||[]).map(x=>({to:x.to_addr,cc:x.cc,subject:x.subject,body:x.body,at:rel(x.created_at)+(x.sent?" · sent":x.error?" · not sent: "+x.error:" · queued")}))}
+ if(keepPv&&canPreview())startPreview(keepPv,true);
 }
 function mailNow(){SB.functions.invoke("leave-mail").catch(()=>{})}
-async function rpc(fn,args){const {data,error}=await SB.rpc(fn,args);if(error)throw new Error(error.message);return data}
+async function rpc(fn,args){if(PREVIEW)throw new Error(PREVIEW_MSG);const {data,error}=await SB.rpc(fn,args);if(error)throw new Error(error.message);return data}
 let busy=false,noticeId=null,noticeTo="",noticeCc="";
-async function act(fn,okMsg){if(busy)return;busy=true;try{await fn();await load();toastMsg=okMsg||"Done";mailNow()}catch(e){toastMsg=String(e.message||e)}busy=false;render()}
+function startPreview(email,quiet){if(REAL)stopPreview(true);REAL={me,TESTER,notes,STAFF};
+ const d=DIRECTORY.find(x=>x.email===email)||{name:email,pos:"",lm:""},real=STAFF.find(s=>s.email===email);
+ const fake=real||{id:"preview-"+email,name:d.name,pos:d.pos||"",email,phone:"",photo:null,col:"#BB141A",lm:d.lm};
+ STAFF=real?REAL.STAFF:[...REAL.STAFF,fake];me=fake;TESTER=false;notes=[];PREVIEW=email;
+ if(!quiet){page=isAdmin()?"a_over":"dash";showNotes=false;render();window.scrollTo(0,0)}}
+function stopPreview(quiet){if(!REAL)return;me=REAL.me;TESTER=REAL.TESTER;notes=REAL.notes;STAFF=REAL.STAFF;REAL=null;PREVIEW=null;if(!quiet){page="a_over";render()}}
+const realMe=()=>REAL?REAL.me:me, canPreview=()=>!!realMe()&&String(realMe().email).toLowerCase()==="aanna@ceibs.edu";
+function previewBar(){return PREVIEW?`<div class="calc warn" style="margin-bottom:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>Preview: this is what ${esc(me.name)} sees.</b> You are still signed in as yourself, and nothing you click here is saved.${STAFF.some(s=>s.email===PREVIEW&&!String(s.id).startsWith("preview-"))?"":" They have not signed up yet, so their own dashboard is empty."}</div><button class="btn sm" id="pv_exit">Exit preview</button></div>`:""}
+function dueBanner(){if(!(me.email===HR_EMAIL||TESTER))return "";const lim=iso(new Date(D(TODAY).getTime()+7*864e5));
+ const due=holidays.filter(h=>!h.sent&&h.d>=TODAY&&h.d<=lim);if(!due.length)return "";
+ return due.map(h=>{const n=Math.round((D(h.d)-D(TODAY))/864e5);return `<div class="card" style="margin-bottom:14px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-color:var(--red);background:var(--tint)"><span class="av" style="background:var(--red);color:#fff">${ic("bell")}</span><div style="flex:1;min-width:200px"><b>Holiday notice due: ${esc(h.n)}</b><div class="note">${longd(h.d)} · ${n===0?"today":n===1?"tomorrow":"in "+n+" days"}. The notice is drafted and ready to send to all staff.</div></div><button class="btn" data-page="a_hol">Review and send</button></div>`}).join("")}
+async function act(fn,okMsg){if(busy)return;if(PREVIEW){toastMsg=PREVIEW_MSG;render();return}busy=true;try{await fn();await load();toastMsg=okMsg||"Done";mailNow()}catch(e){toastMsg=String(e.message||e)}busy=false;render()}
 async function callFn(name,body){const r=await fetch(SB_URL+"/functions/v1/"+name,{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:"Bearer "+SB_KEY},body:JSON.stringify(body)});let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.error||"Something went wrong. Please try again.");return j}
 
 const ICON={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',plus:'<path d="M12 5v14M5 12h14"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c1-3.5 3.8-5.5 7-5.5s6 2 7 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2 .6 3.4 2.4 4 5.5"/>',mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',check:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',out:'<path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l4-4-4-4M14 12H4"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',x:'<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>'};
@@ -300,7 +314,8 @@ function render(){
   ${isAdmin()?`<div class="sec">HR back end</div>${adm.map(n=>navB(...n)).join("")}`:""}
   ${navB("profile","user","My profile")}
   <div class="me">${av(me,"sm")}<div style="font-size:13px;line-height:1.3;flex:1"><b>${esc(first(me)==="Prof"?me.name:me.name.split(" ")[0])}</b><br><span class="note" style="font-size:12px">${esc(me.pos)}</span></div><button class="iconbtn" style="width:36px;height:36px" id="logout" title="Sign out">${ic("out")}</button></div>
- </aside><main class="${_lastPage!==page?"enter":""}">${topHTML()}${pageHTML()}</main></div>${toastMsg?`<div class="toast">${esc(toastMsg)}</div>`:""}`;
+  ${canPreview()?`<div class="field" style="margin-top:12px"><label for="pv">Preview as</label><select id="pv"><option value="">Myself (Anna)</option><option value="amavis@ceibs.edu" ${PREVIEW==="amavis@ceibs.edu"?"selected":""}>Mavis · HR</option><option value="gadomdza@ceibs.edu" ${PREVIEW==="gadomdza@ceibs.edu"?"selected":""}>Prof · Executive Director</option></select></div>`:""}
+ </aside><main class="${_lastPage!==page?"enter":""}">${topHTML()}${previewBar()}${page==="dash"||page==="a_over"?dueBanner():""}${pageHTML()}</main></div>${toastMsg?`<div class="toast">${esc(toastMsg)}</div>`:""}`;
  bind();_lastPage=page;
  if(toastMsg){setTimeout(()=>{toastMsg="";const t=document.querySelector(".toast");if(t)t.remove()},2600)}
 }
@@ -618,6 +633,8 @@ document.querySelectorAll("[data-rv]").forEach(b=>b.onclick=()=>{me=S(b.dataset.
  if($("rs_all"))$("rs_all").onclick=()=>{if(!resetAllConfirm){resetAllConfirm=true;resetConfirm=null;render();return}resetAllConfirm=false;act(()=>rpc("leave_reset_balance",{p_staff:null,p_reason:v("rs_r")}),"Everyone's annual leave is back to the full allowance")};
  if($("ca_go"))$("ca_go").onclick=()=>{const d=+v("ca_d"),r=v("ca_r");if(!(d>0)||r.length<5){$("ca_msg").innerHTML='<div class="calc bad">Add the number of days and a reason.</div>';return}act(()=>rpc("leave_add_carryover",{p_staff:v("ca_s"),p_days:d,p_reason:r}),"Carry-over added")};
  if($("co_go"))$("co_go").onclick=()=>{const d=+v("co_d"),r=v("co_r");if(!(d>0)||r.length<10){$("co_msg").innerHTML='<div class="calc bad">Add the number of days and a short reason.</div>';return}act(()=>rpc("leave_request_carryover",{p_days:d,p_reason:r}),"Carry-over request sent to HR")};
+ if($("pv"))$("pv").onchange=e=>{const x=e.target.value;if(x)startPreview(x);else stopPreview()};
+ if($("pv_exit"))$("pv_exit").onclick=()=>stopPreview();
  if($("i_add"))$("i_add").onclick=()=>{const n=v("i_n"),e=v("i_e").toLowerCase();if(!n||!/^[^@\s]+@ceibs\.edu$/.test(e)){$("i_msg").innerHTML='<div class="calc bad">Add a name and a @ceibs.edu email.</div>';return}
   act(async()=>{const {error}=await SB.from("leave_directory").upsert({email:e,full_name:n});if(error)throw new Error(error.message)},n+" added. They can now create an account.")};
  if($("h_add"))$("h_add").onclick=()=>{const d=v("h_d"),n=v("h_n");if(!d||!n)return;
