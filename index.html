@@ -30,13 +30,14 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .review .seg{display:flex;background:#2A2F3A;border-radius:8px;padding:3px}.review .seg button{background:none;border:0;color:#C9CDD6;padding:5px 12px;border-radius:6px;font-weight:600;font-size:13px}.review .seg button.on{background:#fff;color:var(--ink)}
 
 .shell{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
-.side{background:#fff;border-right:1px solid var(--line);padding:22px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
+.side{background:#fff;border-right:1px solid var(--line);padding:22px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh;overflow-y:auto}
 .side img{height:30px;margin:0 10px 22px;align-self:flex-start}
 .side .sec{font-size:11px;font-weight:700;color:#A0A5B1;margin:16px 12px 6px}
 .nav{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;border:0;background:none;color:#4B5160;font-weight:600;text-align:left;width:100%}
 .nav:hover{background:var(--bg)}.nav.on{background:var(--tint);color:var(--red)}
 .nav .badge{margin-left:auto}
 .badge{background:var(--red);color:#fff;font-size:11px;font-weight:700;border-radius:20px;padding:1px 7px}
+.pvsel{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:4px 6px 4px 12px;background:var(--card,#fff);font-size:13px;font-weight:600;color:#4B5160}.pvsel span{display:flex;align-items:center;gap:6px;white-space:nowrap}.pvsel span svg{width:16px;height:16px}.pvsel select{border:0;background:transparent;font:inherit;font-weight:700;color:var(--red);padding:6px 4px;width:auto}
 .side .me{margin-top:auto;display:flex;gap:10px;align-items:center;padding:12px;border-top:1px solid var(--line)}
 main{padding:24px clamp(16px,3vw,36px) 60px;max-width:1280px;width:100%}
 .top{display:flex;align-items:center;gap:14px;margin-bottom:22px;flex-wrap:wrap}
@@ -160,6 +161,7 @@ tr:last-child td{border-bottom:0}
 [data-mode=dark] .btn.ghost,[data-mode=dark] .iconbtn{border-color:#2E3442}
 [data-mode=dark] input,[data-mode=dark] select,[data-mode=dark] textarea{background:#0F1218;border-color:#2E3442;color:var(--ink);-webkit-text-fill-color:var(--ink)}
 [data-mode=dark] select option{background:#161A22;color:var(--ink)}
+[data-mode=dark] .pvsel{background:#161A22;border-color:#2E3442;color:var(--ink)}[data-mode=dark] .pvsel select{background:transparent}
 [data-mode=dark] input::placeholder,[data-mode=dark] textarea::placeholder{color:#6B7282;-webkit-text-fill-color:#6B7282}
 [data-mode=dark] .calc,[data-mode=dark] .email .eh,[data-mode=dark] .ooo,[data-mode=dark] .flow span,[data-mode=dark] .stat .ic,[data-mode=dark] .nav:hover{background:#1E232D}
 [data-mode=dark] .flow span{color:#C3C8D2}.flow span.on{color:#fff}
@@ -314,7 +316,6 @@ function render(){
   ${isAdmin()?`<div class="sec">HR back end</div>${adm.map(n=>navB(...n)).join("")}`:""}
   ${navB("profile","user","My profile")}
   <div class="me">${av(me,"sm")}<div style="font-size:13px;line-height:1.3;flex:1"><b>${esc(first(me)==="Prof"?me.name:me.name.split(" ")[0])}</b><br><span class="note" style="font-size:12px">${esc(me.pos)}</span></div><button class="iconbtn" style="width:36px;height:36px" id="logout" title="Sign out">${ic("out")}</button></div>
-  ${canPreview()?`<div class="field" style="margin-top:12px"><label for="pv">Preview as</label><select id="pv"><option value="">Myself (Anna)</option><option value="amavis@ceibs.edu" ${PREVIEW==="amavis@ceibs.edu"?"selected":""}>Mavis · HR</option><option value="gadomdza@ceibs.edu" ${PREVIEW==="gadomdza@ceibs.edu"?"selected":""}>Prof · Executive Director</option></select></div>`:""}
  </aside><main class="${_lastPage!==page?"enter":""}">${topHTML()}${previewBar()}${page==="dash"||page==="a_over"?dueBanner():""}${pageHTML()}</main></div>${toastMsg?`<div class="toast">${esc(toastMsg)}</div>`:""}`;
  bind();_lastPage=page;
  if(toastMsg){setTimeout(()=>{toastMsg="";const t=document.querySelector(".toast");if(t)t.remove()},2600)}
@@ -325,6 +326,7 @@ function topHTML(){
  const mine=notes;
  return `<div class="top"><div><h1>${esc(T[0])}</h1><div class="sub">${esc(T[1])}</div></div><div class="act">
   ${page!=="apply"?`<button class="btn" data-page="apply">${ic("plus")} New request</button>`:""}
+  ${canPreview()?`<label class="pvsel" title="See the app as Mavis or Prof would"><span>${ic("users")} Preview as</span><select id="pv" aria-label="Preview as"><option value="">Myself</option><option value="amavis@ceibs.edu" ${PREVIEW==="amavis@ceibs.edu"?"selected":""}>Mavis · HR</option><option value="gadomdza@ceibs.edu" ${PREVIEW==="gadomdza@ceibs.edu"?"selected":""}>Prof · ED</option></select></label>`:""}
   ${modeBtn()}<div style="position:relative"><button class="iconbtn" id="bell" aria-label="Notifications">${ic("bell")}${mine.length?'<span class="dot"></span>':""}</button>
   ${showNotes?`<div class="pop"><div style="font-weight:800;padding:8px 10px">Notifications</div>${mine.length?mine.slice(0,6).map(n=>`<div class="n"><span class="ic">${ic(n.ic)}</span><div><b style="font-size:14px">${esc(n.t)}</b><div class="note">${esc(n.b)}</div><div class="note" style="font-size:11px">${esc(n.at)}</div></div></div>`).join(""):`<p class="empty" style="padding:10px">You're all caught up.</p>`}</div>`:""}</div>
  </div></div>`}
