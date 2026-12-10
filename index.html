@@ -535,9 +535,10 @@ function noticeHTML(){const r=reqs.find(x=>x.id===noticeId&&x.staff===me.id);if(
  const n=noticeTo?noticeTo.split(",").length:0;
  return `<div class="grid g2"><div class="card"><div class="h"><h2>Your leave notice</h2></div>
  <p class="note" style="margin-bottom:14px">Check the message, then click <b>Open in my email</b>. It opens in Outlook, addressed and ready. Read it there and press Send yourself. Nothing is sent from here.</p>
+ ${r.noticeSent?"":`<div class="calc${prevWork(r.start)<=TODAY?" warn":""}" style="margin-bottom:14px">HR asks for this notice by <b>${longd(prevWork(r.start))}</b>, at least a day before your leave starts.</div>`}
  <div class="email" style="margin-bottom:14px"><div class="eh">To: <b>All CEIBS Africa staff (${n})</b> · Cc: <b>${noticeCc?"Prof. Gordon Kwesi Adomdza":"none"}</b></div></div>
  <div class="field"><label for="n_sub">Subject</label><input id="n_sub" value="${esc("LEAVE NOTICE – "+me.name)}"></div>
- <div class="field"><label for="n_msg">Message</label><textarea id="n_msg" rows="12">${esc(oooText(r))}</textarea></div>
+ <div class="field"><label for="n_msg">Message</label><textarea id="n_msg" rows="12">${esc(noticeText(r))}</textarea></div>
  <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" id="n_open" href="#">${ic("mail")} Open in my email</a><button class="btn ghost" data-page="mine">Not now</button></div>
  <details style="margin-top:14px"><summary class="note" style="cursor:pointer">Using Outlook on the web, or nothing opened? Copy and paste instead</summary>
  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn ghost sm" data-cp="to">Copy recipients</button><button class="btn ghost sm" data-cp="cc">Copy Cc</button><button class="btn ghost sm" data-cp="sub">Copy subject</button><button class="btn ghost sm" data-cp="msg">Copy message</button></div></details>
@@ -552,30 +553,38 @@ function reqCard(r,stage){const s=S(r.staff);
  ${r.type==="annual"?`<p class="note" style="margin-top:8px">Balance after approval: ${bal(r.staff)-r.days} of ${ent(s)}</p>`:""}
  ${stage?`<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="${stage}-ok" data-id="${r.id}">${stage==="lm"?"Approve":"Confirm and email staff"}</button><button class="btn ghost sm" data-act="${stage}-no" data-id="${r.id}">Decline</button></div>`:`<p class="note" style="margin-top:8px">Waiting for HR (Mavis Akrofi) to confirm.</p>`}</div>`}
 function emailHTML(e){return `<div class="email"><div class="eh">To: <b>${esc(e.to)}</b>${e.cc?` · Cc: ${esc(e.cc)}`:""}<br>Subject: <b>${esc(e.subject)}</b>${e.at?` · ${esc(e.at)}`:""}</div><div class="eb">${e.body}</div></div>`}
-function oooText(r){const s=S(r.staff);return `Dear Colleagues,
+function prevWork(k){let x=D(k);do{x.setDate(x.getDate()-1)}while(!x.getDay()||x.getDay()===6||isHol(iso(x))||isBreak(x));return iso(x)}
+const coverOf=r=>r.cover||"[colleague]";
+/* Leave notice to all staff: HR's template */
+function noticeText(r){const s=S(r.staff);return `Dear Colleagues,
 
-This is to inform you that I will be out of the office from ${longd(r.start)} to ${longd(r.end)}, and will return on ${longd(nextWork(r.end))}.
+This is to let you know that I shall be out of office from ${longd(r.start)} to ${longd(r.end)}. In my absence, please address all urgent ${PI(s.pos).area}-related issues to ${coverOf(r)}. I shall reply to non-urgent emails when I return on ${longd(nextWork(r.end))}.
 
-In my absence, please direct all urgent ${PI(s.pos).area}-related matters to ${r.cover||"[colleague]"}. I will respond to non-urgent emails upon my return.
+Thank you.
 
-Kind regards,
 ${s.name}
 ${s.pos}, CEIBS Africa`}
-function confirmBody(r){const s=S(r.staff);return `Dear ${esc(first(s))},
+/* Out-of-office auto-reply: HR's template */
+function oooText(r){const s=S(r.staff);return `Thank you for your e-mail. I am out of office from ${longd(r.start)} to ${longd(r.end)}. Please address all urgent ${PI(s.pos).area}-related issues to ${coverOf(r)}. I shall reply to non-urgent emails upon my return on ${longd(nextWork(r.end))}.`}
+function confirmBody(r){const s=S(r.staff),tn=TYPES[r.type].n.toLowerCase();return `Dear ${esc(first(s))},
 
-Your ${TYPES[r.type].n.toLowerCase()} has been approved.
+I am happy to confirm that your ${r.days}-day ${tn} requested for ${longd(r.start)} has been granted. ${r.type==="annual"?`You have ${bal(r.staff)} of ${entT(s)} days of annual leave remaining for ${LEAVE_Y}.`:`This leave does not reduce your annual leave (${bal(r.staff)} of ${entT(s)} days remaining).`}
 
-Dates: ${fmt(r.start)} to ${fmt(r.end)}
-Working days approved: ${r.days}
-${r.type==="annual"?`Annual leave remaining for ${LEAVE_Y}: ${bal(r.staff)} of ${entT(s)} days`:`This leave does not reduce your annual leave (${bal(r.staff)} of ${entT(s)} days remaining).`}
-Return to work: ${longd(nextWork(r.end))}
+Dates: ${fmt(r.start)} to ${fmt(r.end)} · Back at work: ${longd(nextWork(r.end))}
 
-Before you go, hand over open tasks and set your out-of-office reply. Here is your message, ready to copy:
+Please remember to do the following:
+1. Hand over ongoing work to ${esc(coverOf(r))}, with clear explanations and instructions.
+2. Send a leave notice email to all CEIBS Africa staff by ${longd(prevWork(r.start))}, at least a day before your leave starts. It is ready in My requests: press Prepare leave notice and it opens in your own email to check and send.
+3. Activate the out-of-office reply on your CEIBS email.
+
+Leave notice template:
+<div class="ooo">${esc(noticeText(r))}</div>
+Out-of-office template:
 <div class="ooo">${esc(oooText(r))}</div><button class="btn ghost sm" data-copy="${r.id}" style="margin-top:8px">Copy out-of-office message</button>
 
-Enjoy your time off.
-
-HR, CEIBS Africa`}
+Best regards,
+Mavis Akrofi
+Finance and Administration Manager, CEIBS Africa`}
 
 /* ---------- HR back end ---------- */
 function overHTML(){
