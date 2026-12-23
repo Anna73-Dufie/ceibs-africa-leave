@@ -254,16 +254,16 @@ const PREVIEW_MSG="Preview only: nothing was saved. Click Exit preview to work a
 const carried=id=>carry.filter(c=>c.kind==="carryover"&&c.staff===id&&c.year===LEAVE_Y&&c.status==="approved").reduce((a,c)=>a+c.days,0);
 const adjusted=id=>carry.filter(c=>c.kind==="adjustment"&&c.staff===id&&c.year===LEAVE_Y&&c.status==="approved").reduce((a,c)=>a+c.days,0);
 const entT=s=>s?ent(s)+carried(s.id)+adjusted(s.id):0;
-const canFix=()=>!!me&&(me.email===HR_EMAIL||me.email==="aanna@ceibs.edu"||TESTER);
+const canFix=()=>!!me&&(isHrUser()||TESTER);
 const inYear=r=>r.counted&&String(r.start).slice(0,4)===String(LEAVE_Y);
 const SB=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,storageKey:"ceibs-leave-auth"}});
-const HR_EMAIL="amavis@ceibs.edu", ED_EMAIL="gadomdza@ceibs.edu";
-let LM_LIST=[{e:"osamuel@ceibs.edu",n:"Samuel Ocloo Dzaba",p:"Marketing & Corporate Relations Manager"},{e:"amavis@ceibs.edu",n:"Mavis Akrofi",p:"Finance & Admin Manager"},{e:"kcelestine@ceibs.edu",n:"Celestine Kumahor",p:"Experience & Events Manager"},{e:"kdaniel@ceibs.edu",n:"Daniel Kwofie",p:"Academic Services Manager"}];
+const HR_EMAIL="aanna@ceibs.edu", ED_EMAIL="gadomdza@ceibs.edu", HR_TEAM=["aanna@ceibs.edu","gadomdza@ceibs.edu"]; const isHrUser=()=>!!me&&HR_TEAM.includes(String(me.email).toLowerCase());
+let LM_LIST=[{e:"osamuel@ceibs.edu",n:"Samuel Ocloo Dzaba",p:"Marketing & Corporate Relations Manager"},{e:"kcelestine@ceibs.edu",n:"Celestine Kumahor",p:"Experience & Events Manager"},{e:"kdaniel@ceibs.edu",n:"Daniel Kwofie",p:"Academic Services Manager"}];
 let LINE_MGRS=LM_LIST.map(x=>x.e);
 let audit=[],setSel="",showArch=false,moreOpen=false,STAFF=[],DIRECTORY=[],reqs=[],archived=[],claims=[],notes=[],outbox=[],session=null,TESTER=false;
 const realStaff=()=>STAFF.filter(s=>!String(s.id).startsWith("preview-"));
 const invited=()=>DIRECTORY.filter(d=>!realStaff().some(s=>s.email===d.email));
-const TYPES={annual:{n:"Annual leave",c:"#BB141A"},sick:{n:"Sick leave",c:"#1F6FEB"},compassionate:{n:"Compassionate leave",c:"#7C4DCC"},study:{n:"Study leave",max:5,c:"#0F8A7E"},compensation:{n:"Compensation leave",c:"#E08A00"},maternity:{n:"Maternity leave",c:"#D14D8B"},paternity:{n:"Paternity leave",max:5,c:"#3D7DD8"},other:{n:"Other",c:"#8A90A0"}};
+const TYPES={annual:{n:"Annual leave",c:"#BB141A"},sick:{n:"Sick leave",c:"#1F6FEB"},compassionate:{n:"Compassionate leave",c:"#7C4DCC"},study:{n:"Study leave",max:5,c:"#0F8A7E"},compensation:{n:"Compensation leave",c:"#E08A00"},maternity:{n:"Maternity leave",c:"#D14D8B"},paternity:{n:"Paternity leave",max:5,c:"#3D7DD8"},other:{n:"Other",c:"#8A90A0"},permission:{n:"Permission (part of a day)",c:"#5B6475"}};
 const COMP_RATE=1;
 const TODAY=new Date().toISOString().slice(0,10);
 function savedEmail(){try{return localStorage.getItem("ceibsLeaveEmail")||""}catch(e){return ""}}
@@ -303,7 +303,7 @@ const compPend=id=>reqs.filter(r=>r.staff===id&&r.type==="compensation"&&(r.stat
 const compBal=id=>compEarned(id)-compUsed(id);
 function weekendDays(a,b){let n=0,d=D(a),e=D(b);while(d<=e){const w=d.getDay(),k=iso(d);if(w===0||w===6||isHol(k))n++;d.setDate(d.getDate()+1)}return n}
 const pill=s=>({lm:'<span class="pill p-wa">With line manager</span>',hr:'<span class="pill p-hr">With HR</span>',confirmed:'<span class="pill p-ok">Approved</span>',declined:'<span class="pill p-no">Declined</span>'}[s]);
-const ADMIN_EMAILS=["gadomdza@ceibs.edu","amavis@ceibs.edu","aanna@ceibs.edu"];
+const ADMIN_EMAILS=["gadomdza@ceibs.edu","aanna@ceibs.edu"];
 const isAdmin=()=>!!me&&ADMIN_EMAILS.includes(String(me.email).toLowerCase());
 const lmQueue=()=>reqs.filter(r=>r.status==="lm"&&me&&(r.approver===me.email||TESTER));
 const lmClaims=()=>claims.filter(c=>c.status==="lm"&&me&&(c.approver===me.email||TESTER));
@@ -344,7 +344,7 @@ function startPreview(email,quiet){if(REAL)stopPreview(true);REAL={me,TESTER,not
 function stopPreview(quiet){if(!REAL)return;me=REAL.me;TESTER=REAL.TESTER;notes=REAL.notes;STAFF=REAL.STAFF;REAL=null;PREVIEW=null;if(!quiet){page="a_over";render()}}
 const realMe=()=>REAL?REAL.me:me, canPreview=()=>!!realMe()&&String(realMe().email).toLowerCase()==="aanna@ceibs.edu";
 function previewBar(){return PREVIEW?`<div class="calc warn" style="margin-bottom:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>Preview: this is what ${esc(me.name)} sees.</b> You are still signed in as yourself, and nothing you click here is saved.${STAFF.some(s=>s.email===PREVIEW&&!String(s.id).startsWith("preview-"))?"":" They have not signed up yet, so their own dashboard is empty."}</div><button class="btn sm" id="pv_exit">Exit preview</button></div>`:""}
-function dueBanner(){if(!(me.email===HR_EMAIL||TESTER))return "";const lim=iso(new Date(D(TODAY).getTime()+7*864e5));
+function dueBanner(){if(!(isHrUser()||TESTER))return "";const lim=iso(new Date(D(TODAY).getTime()+7*864e5));
  const due=holidays.filter(h=>!h.sent&&h.d>=TODAY&&h.d<=lim);if(!due.length)return "";
  return due.map(h=>{const n=Math.round((D(h.d)-D(TODAY))/864e5);return `<div class="card" style="margin-bottom:14px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-color:var(--red);background:var(--tint)"><span class="av" style="background:var(--red);color:#fff">${ic("bell")}</span><div style="flex:1;min-width:200px"><b>Holiday notice due: ${esc(h.n)}</b><div class="note">${longd(h.d)} · ${n===0?"today":n===1?"tomorrow":"in "+n+" days"}. The notice is drafted and ready to send to all staff.</div></div><button class="btn" data-page="a_hol">Review and send</button></div>`}).join("")}
 async function act(fn,okMsg){if(busy)return;if(PREVIEW){toastMsg=PREVIEW_MSG;render();return}busy=true;try{await fn();await load();toastMsg=okMsg||"Done";mailNow()}catch(e){toastMsg=String(e.message||e)}busy=false;render()}
@@ -380,7 +380,7 @@ function tabbarHTML(navs,adm,lq,hq){const t=(id,i,l,b)=>`<button class="tab ${pa
   <div class="who" style="padding:4px 6px 14px">${av(me)}<div style="flex:1"><b>${esc(me.name)}</b><div class="note">${esc(me.pos)}</div></div>${modeBtn()}</div>
   <div class="sec">My leave</div><div class="mgrid">${navs.filter(n=>!["dash","mine","apply","cal"].includes(n[0])).map(item).join("")}${item(["profile","user","My profile"])}</div>
   ${isAdmin()?`<div class="sec">HR back end</div><div class="mgrid">${adm.map(item).join("")}</div>`:""}
-  ${canPreview()?`<div class="sec">Preview as</div><select id="pv_m" style="width:100%"><option value="">Myself</option><option value="amavis@ceibs.edu" ${PREVIEW==="amavis@ceibs.edu"?"selected":""}>Mavis · HR</option><option value="gadomdza@ceibs.edu" ${PREVIEW==="gadomdza@ceibs.edu"?"selected":""}>Prof · Executive Director</option></select>`:""}
+  ${canPreview()?`<div class="sec">Preview as</div><select id="pv_m" style="width:100%"><option value="">Myself</option><option value="gadomdza@ceibs.edu" ${PREVIEW==="gadomdza@ceibs.edu"?"selected":""}>Prof · Executive Director</option></select>`:""}
   <button class="btn ghost" id="logout_m" style="width:100%;justify-content:center;margin-top:16px">${ic("out")} Sign out</button></div>`:""}`}
 function navB(id,i,label,badge){return `<button class="nav ${page===id?'on':''}" data-page="${id}">${ic(i)}<span>${label}</span>${badge?`<span class="badge">${badge}</span>`:""}</button>`}
 function topHTML(){
@@ -388,7 +388,7 @@ function topHTML(){
  const mine=notes;
  return `<div class="top"><div><h1>${esc(T[0])}</h1><div class="sub">${esc(T[1])}</div></div><div class="act">
   ${page!=="apply"?`<button class="btn" data-page="apply">${ic("plus")} New request</button>`:""}
-  ${canPreview()?`<label class="pvsel" title="See the app as Mavis or Prof would"><span>${ic("users")} Preview as</span><select id="pv" aria-label="Preview as"><option value="">Myself</option><option value="amavis@ceibs.edu" ${PREVIEW==="amavis@ceibs.edu"?"selected":""}>Mavis · HR</option><option value="gadomdza@ceibs.edu" ${PREVIEW==="gadomdza@ceibs.edu"?"selected":""}>Prof · ED</option></select></label>`:""}
+  ${canPreview()?`<label class="pvsel" title="See the app as Prof would"><span>${ic("users")} Preview as</span><select id="pv" aria-label="Preview as"><option value="">Myself</option><option value="gadomdza@ceibs.edu" ${PREVIEW==="gadomdza@ceibs.edu"?"selected":""}>Prof · ED</option></select></label>`:""}
   ${modeBtn()}<div style="position:relative"><button class="iconbtn" id="bell" aria-label="Notifications">${ic("bell")}${mine.length?'<span class="dot"></span>':""}</button>
   ${showNotes?`<div class="pop"><div style="font-weight:800;padding:8px 10px">Notifications</div>${mine.length?mine.slice(0,6).map(n=>`<div class="n"><span class="ic">${ic(n.ic)}</span><div><b style="font-size:14px">${esc(n.t)}</b><div class="note">${esc(n.b)}</div><div class="note" style="font-size:11px">${esc(n.at)}</div></div></div>`).join(""):`<p class="empty" style="padding:10px">You're all caught up.</p>`}</div>`:""}</div>
  </div></div>`}
@@ -464,7 +464,7 @@ function applyHTML(){const l=lmOf(me);
  return `<div class="grid g2"><div class="card"><div class="flow"><span class="on">1 · Apply</span><span>2 · ${l?"Line manager":"HR"}</span><span>3 · HR confirms</span><span>4 · Email + out-of-office</span></div>
  <div class="field"><label for="f_type">Leave type</label><select id="f_type">${Object.entries(TYPES).map(([k,t])=>`<option value="${k}">${t.n}</option>`).join("")}</select></div><div id="f_extra"></div>
  <div class="row"><div class="field"><label for="f_start">From</label><input type="date" id="f_start" min="2027-01-01" max="2027-12-31"></div><div class="field"><label for="f_end">To</label><input type="date" id="f_end" min="2027-01-01" max="2027-12-31"></div></div>
- <div id="f_half"></div><div id="f_calc"></div>
+ <div id="f_half"></div><div id="f_calc"></div><div id="f_clash"></div>
  <div class="row"><div class="field"><label for="f_contact">Contact number while on leave</label><input id="f_contact" value="${esc(me.phone)}" placeholder="+233 ..."></div><div class="field"><label for="f_cover">Colleague handling urgent matters</label><input id="f_cover" placeholder="e.g. Sam"></div></div>
  <div class="field"><label for="f_reason">Reason (optional)</label><textarea id="f_reason" rows="2" placeholder="A short note for your line manager"></textarea></div>
  <p class="note" style="margin-bottom:14px">${l?`Goes to ${esc(l.name)} (${esc(l.pos)}), then HR.`:`Who approves the Executive Director's leave is still to be agreed. For now it goes to HR.`}</p>
@@ -472,17 +472,19 @@ function applyHTML(){const l=lmOf(me);
  <div class="card"><div class="h"><h2>Your balance</h2></div><div style="font-size:44px;font-weight:800;color:var(--red);letter-spacing:-1px">${bal(me.id)-pend(me.id)}<span style="font-size:16px;color:var(--mut);font-weight:600"> of ${ent(me)} days available</span></div>
  <p class="note">After requests still waiting for approval.</p><div style="height:14px"></div>${calHTML(true)}${lastEmail?`<div style="height:14px"></div>${emailHTML(lastEmail)}`:""}</div></div>`}
 function extraFor(t){
- if(t==="sick")return `<div class="field"><label>Doctor's certificate (required)</label><input type="file" id="f_cert"><p class="note">Sickness over 2 working days without a certificate is taken from annual leave (Handbook 7.7.4.4).</p></div>`;
+ if(t==="sick")return `<div class="field"><label>Doctor's certificate (needed for more than 2 working days)</label><input type="file" id="f_cert"><p class="note">You can apply after you return. For 1 or 2 days no certificate is needed; sickness over 2 working days without a certificate is taken from annual leave (Handbook 7.7.4.4).</p></div>`;
+ if(t==="permission")return `<div class="row"><div class="field"><label for="f_tfrom">Away from</label><input type="time" id="f_tfrom" value="09:00"></div><div class="field"><label for="f_tto">Back by</label><input type="time" id="f_tto" value="12:00"></div></div><p class="calc">For a few hours away on one working day (hospital, bank, a child's school). Your line manager approves it; it doesn't reduce your leave.</p>`;
  if(t==="compassionate")return `<div class="field"><label for="f_rel">Relationship</label><select id="f_rel"><option value="5">Parent, spouse, spouse's parent or child (up to 5 working days)</option><option value="2">Sibling or grandparent (up to 2 working days)</option></select></div>`;
  if(t==="paternity")return `<div class="field"><label for="f_birth">Date of birth</label><input type="date" id="f_birth"><p class="note">5 working days, after the birth (Handbook 7.7.3).</p></div>`;
  if(t==="maternity")return `<p class="calc">3 months with full pay, separate from annual leave (Handbook 7.7.2).</p>`;
  if(t==="study")return `<p class="calc">5 days for exams on a programme partly sponsored by CEIBS (Handbook 7.7.5).</p>`;
  if(t==="compensation")return `<p class="calc">You have <b>${dd(compBal(me.id)-compPend(me.id))}</b> of compensation leave available, earned from weekend and holiday programme work. It doesn't come out of your annual leave. <button class="link" data-page="comp">Log weekend work</button></p>`;
  return ""}
+let _clashT=null;function clashCheck(t,a,b){const box=$("f_clash");if(!box)return;if(!a||!b||b<a||["permission","sick","compassionate","maternity","paternity"].includes(t)){box.innerHTML="";return}clearTimeout(_clashT);_clashT=setTimeout(async()=>{try{const {data}=await SB.rpc("leave_dept_clash",{p_start:a,p_end:b});box.innerHTML=data?`<div class="calc warn" style="margin-top:8px"><b>Someone from your department is also away then:</b> ${esc(data)}. Two people from the same department shouldn't be on leave at the same time, so HR will check this before it's approved.</div>`:""}catch(e){box.innerHTML=""}},300)}
 function check(){const t=v("f_type"),a=v("f_start"),b=v("f_end"),box=$("f_calc"),btn=$("f_submit"),hb=$("f_half");
  hb.innerHTML=a&&a===b&&(t==="annual"||t==="compensation")?`<label class="chk"><input type="checkbox" id="f_hd" ${window._hd?'checked':''}> Half day only</label>`:"";
  if($("f_hd"))$("f_hd").onchange=e=>{window._hd=e.target.checked;check()};
- if(!a||!b){box.innerHTML="";btn.disabled=true;return null}
+ if(!a||!b){box.innerHTML="";btn.disabled=true;if($("f_clash"))$("f_clash").innerHTML="";return null}
  if(b<a){box.innerHTML=`<div class="calc bad">The end date is before the start date.</div>`;btn.disabled=true;return null}
  const w=workdays(a,b);let n=w.n;if(n===1&&$("f_hd")&&$("f_hd").checked)n=.5;
  let m=`<b>${n} working day${n===1?"":"s"}</b>`+(w.skipped.length?`. Not counted: weekends, ${w.skipped.join(", ")}.`:`. Weekends are not counted.`),cls="",ok=n>0;
@@ -491,7 +493,9 @@ function check(){const t=v("f_type"),a=v("f_start"),b=v("f_end"),box=$("f_calc")
  else if(t!=="compensation")m+=`<br><span class="note">${TYPES[t].n} does not reduce your annual leave.</span>`;
  if(t==="compassionate"&&n>+v("f_rel")){cls="bad";ok=false;m+=`<br>Up to ${v("f_rel")} working days for this relationship.`}
  if(TYPES[t].max&&n>TYPES[t].max){cls="bad";ok=false;m+=`<br>${TYPES[t].n} is up to ${TYPES[t].max} working days.`}
- if(t==="sick"&&!($("f_cert")&&$("f_cert").files.length)){cls=cls||"warn";ok=false;m+=`<br>Please attach the doctor's certificate.`}
+ if(t==="sick"&&n>2&&!($("f_cert")&&$("f_cert").files.length)){cls=cls||"warn";ok=false;m+=`<br>Sick leave of more than 2 working days needs a doctor's certificate.`}
+ if(t==="permission"){if(a!==b){cls="bad";ok=false;m=`Permission is for part of one working day. Use the same date for From and To.`}else if(n<1){cls="bad";ok=false;m=`Please pick a working day.`}else{const tf=v("f_tfrom"),tt=v("f_tto");if(!tf||!tt||tt<=tf){cls="bad";ok=false;m=`Enter the time you leave and the time you'll be back.`}else{m=`<b>Away ${tf} – ${tt}</b> on ${longd(a)}. It does not reduce your leave.`;ok=true}}}
+ clashCheck(t,a,b);
  if(t==="paternity"){const bd=v("f_birth");if(!bd){cls=cls||"warn";ok=false;m+=`<br>Enter the date of birth.`}else if(a<bd){cls="bad";ok=false;m+=`<br>Paternity leave starts after the birth.`}}
  if(!v("f_contact"))ok=false;
  box.innerHTML=`<div class="calc ${cls}">${m}</div>`;btn.disabled=!ok;return ok?n:null}
@@ -530,7 +534,7 @@ function compHTML(){const mine=claims.filter(c=>c.staff===me.id).sort((a,b)=>b.i
  ${mine.length?`<div class="scroll"><table><tr><th>Programme</th><th>Days worked</th><th class="r">Earned</th><th>Status</th></tr>${mine.map(c=>`<tr><td>${esc(c.programme)}</td><td class="nw">${range(c)}</td><td class="r">${c.days}</td><td>${pill(c.status)}</td></tr>`).join("")}</table></div>`:`<p class="empty">No weekend work logged yet.</p>`}</div></div>`}
 function claimCard(c,stage){const s=S(c.staff);
  return `<div class="req"><div class="who">${av(s)}<div style="flex:1"><b>${esc(s.name)}</b> <span class="note">· ${esc(s.pos)}</span><div class="t">Weekend work: ${esc(c.programme)} · ${range(c)} · earns ${dd(c.days)} compensation leave</div></div>${pill(c.status)}</div>
- ${stage?`<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-claim="${stage}-ok" data-id="${c.id}">${stage==="lm"?"Confirm they worked":"Confirm and add days"}</button><button class="btn ghost sm" data-claim="${stage}-no" data-id="${c.id}">Decline</button></div>`:`<p class="note" style="margin-top:8px">Waiting for HR (Mavis Akrofi) to confirm.</p>`}</div>`}
+ ${stage?`<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-claim="${stage}-ok" data-id="${c.id}">${stage==="lm"?"Confirm they worked":"Confirm and add days"}</button><button class="btn ghost sm" data-claim="${stage}-no" data-id="${c.id}">Decline</button></div>`:`<p class="note" style="margin-top:8px">Waiting for HR to confirm.</p>`}</div>`}
 function noticeHTML(){const r=reqs.find(x=>x.id===noticeId&&x.staff===me.id);if(!r)return `<div class="card"><p class="empty">Choose an approved request from My requests.</p></div>`;
  const n=noticeTo?noticeTo.split(",").length:0;
  return `<div class="grid g2"><div class="card"><div class="h"><h2>Your leave notice</h2></div>
@@ -551,7 +555,7 @@ function profileHTML(){return `<div class="card" style="max-width:640px">${setup
 function reqCard(r,stage){const s=S(r.staff);
  return `<div class="req">${TESTER&&stage==="lm"&&r.approver!==me.email?`<p class="note" style="margin-bottom:8px">Testing: you are acting as <b>${esc((lmOf({lm:r.approver})||{name:r.approver}).name)}</b></p>`:""}<div class="who">${av(s)}<div style="flex:1"><b>${esc(s.name)}</b> <span class="note">· ${esc(s.pos)}</span><div class="t">${TYPES[r.type].n} · ${range(r)} · ${dd(r.days)}${r.cover?` · Urgent matters: ${esc(r.cover)}`:""}${r.cert?` · Certificate: ${isAdmin()&&r.certPath?`<button class="link" data-cert="${esc(r.certPath)}">${esc(r.cert)}</button>`:esc(r.cert)}`:""}</div>${r.reason?`<div class="note" style="margin-top:4px">“${esc(r.reason)}”</div>`:""}</div>${pill(r.status)}</div>
  ${r.type==="annual"?`<p class="note" style="margin-top:8px">Balance after approval: ${bal(r.staff)-r.days} of ${ent(s)}</p>`:""}
- ${stage?`<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="${stage}-ok" data-id="${r.id}">${stage==="lm"?"Approve":"Confirm and email staff"}</button><button class="btn ghost sm" data-act="${stage}-no" data-id="${r.id}">Decline</button></div>`:`<p class="note" style="margin-top:8px">Waiting for HR (Mavis Akrofi) to confirm.</p>`}</div>`}
+ ${stage?`<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="${stage}-ok" data-id="${r.id}">${stage==="lm"?"Approve":"Confirm and email staff"}</button><button class="btn ghost sm" data-act="${stage}-no" data-id="${r.id}">Decline</button></div>`:`<p class="note" style="margin-top:8px">Waiting for HR to confirm.</p>`}</div>`}
 function emailHTML(e){return `<div class="email"><div class="eh">To: <b>${esc(e.to)}</b>${e.cc?` · Cc: ${esc(e.cc)}`:""}<br>Subject: <b>${esc(e.subject)}</b>${e.at?` · ${esc(e.at)}`:""}</div><div class="eb">${e.body}</div></div>`}
 function prevWork(k){let x=D(k);do{x.setDate(x.getDate()-1)}while(!x.getDay()||x.getDay()===6||isHol(iso(x))||isBreak(x));return iso(x)}
 const coverOf=r=>r.cover||"[colleague]";
@@ -583,8 +587,8 @@ Out-of-office template:
 <div class="ooo">${esc(oooText(r))}</div><button class="btn ghost sm" data-copy="${r.id}" style="margin-top:8px">Copy out-of-office message</button>
 
 Best regards,
-Mavis Akrofi
-Finance and Administration Manager, CEIBS Africa`}
+CEIBS Africa HR
+On behalf of Prof. Gordon Kwesi Adomdza, Executive Director`}
 
 /* ---------- HR back end ---------- */
 function overHTML(){
@@ -603,12 +607,12 @@ function overHTML(){
   <div class="card"><div class="h"><h2>Leave by type</h2></div><div style="display:flex;flex-direction:column;align-items:center;gap:14px"><div class="ring" style="background:conic-gradient(${grad})"><span><b>${tot}</b>days</span></div><div class="legend">${Object.entries(cnt).map(([t,n])=>`<div><i style="background:${TYPES[t].c}"></i>${TYPES[t].n} · ${n}</div>`).join("")||'<div class="note">No approved leave yet</div>'}</div></div></div>
   <div class="card"><div class="h"><h2>Who's away</h2></div>${away.length?away.map(r=>{const s=S(r.staff);return `<div class="who" style="margin-bottom:12px">${av(s)}<div style="flex:1"><b style="font-size:14px">${esc(s.name)}</b><div class="t">${range(r)}</div></div><span class="pill ${r.start<=TODAY?'p-ok':'p-hr'}">${r.start<=TODAY?"On leave":"Upcoming"}</span></div>`}).join(""):`<p class="empty">No one is away.</p>`}</div></div>
  <div class="grid g2"><div class="card"><div class="h"><h2>Team calendar</h2></div>${calHTML(false,true)}</div><div class="card"><div class="h"><h2>Upcoming holidays</h2><button class="link" data-page="a_hol">Send notices</button></div>${holidays.filter(h=>h.d>=TODAY).slice(0,5).map(h=>`<div class="who" style="margin-bottom:12px"><span class="av sm" style="background:var(--red);color:#fff">${D(h.d).getDate()}</span><div style="flex:1"><b style="font-size:14px">${esc(h.n)}</b><div class="t">${longd(h.d)}</div></div>${h.sent?'<span class="pill p-ok">Sent</span>':'<span class="pill p-hr">Not sent</span>'}</div>`).join("")}</div></div>`}
-function aReqHTML(){const q=hrQueue(),hr=me.email===HR_EMAIL||TESTER;
- return `${TESTER&&me.email!==HR_EMAIL?`<div class="calc warn" style="margin-bottom:14px"><b>Tester mode is on.</b> You can confirm here acting as HR (Mavis). Turn it off before go-live.</div>`:""}<div class="card" style="margin-bottom:18px"><div class="h"><h2>Waiting for HR confirmation (${q.length+hrClaims().length})</h2>${hr?"":'<span class="note">Only HR (Mavis) can confirm</span>'}</div>${q.length||hrClaims().length?q.map(r=>reqCard(r,hr?"hr":null)).join("")+hrClaims().map(c=>claimCard(c,hr?"hr":null)).join(""):`<p class="empty">Nothing waiting.</p>`}${lastEmail?emailHTML(lastEmail):""}</div>
+function aReqHTML(){const q=hrQueue(),hr=isHrUser()||TESTER;
+ return `${TESTER&&!isHrUser()?`<div class="calc warn" style="margin-bottom:14px"><b>Tester mode is on.</b> You can confirm here acting as HR. Turn it off before go-live.</div>`:""}<div class="card" style="margin-bottom:18px"><div class="h"><h2>Waiting for HR confirmation (${q.length+hrClaims().length})</h2>${hr?"":'<span class="note">Only HR (Prof and Anna) can confirm</span>'}</div>${q.length||hrClaims().length?q.map(r=>reqCard(r,hr?"hr":null)).join("")+hrClaims().map(c=>claimCard(c,hr?"hr":null)).join(""):`<p class="empty">Nothing waiting.</p>`}${lastEmail?emailHTML(lastEmail):""}</div>
  <div class="card"><div class="h"><h2>All requests</h2></div>${reqTable(reqs.slice().sort((a,b)=>a.start<b.start?-1:1),true)}</div>`}
 function aStaffHTML(){const open=invited(),cq=carry.filter(c=>c.status==="pending"),fix=canFix(),list=realStaff();
  const log=carry.filter(c=>c.status==="approved").slice(0,12);
- return `<div class="card" style="margin-bottom:18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap"><span class="av" style="background:var(--red);color:#fff">${ic("users")}</span><div style="flex:1;min-width:220px"><b>Leave register ${LEAVE_Y}</b><div class="note">Everyone's allowance, days taken and days left. ${fix?"You can correct balances below.":"View only: corrections are made by HR (Mavis)."}</div></div><button class="btn" id="x_dl">${ic("list")} Download Excel</button></div>
+ return `<div class="card" style="margin-bottom:18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap"><span class="av" style="background:var(--red);color:#fff">${ic("users")}</span><div style="flex:1;min-width:220px"><b>Leave register ${LEAVE_Y}</b><div class="note">Everyone's allowance, days taken and days left. ${fix?"You can correct balances below.":"View only: corrections are made by HR (Prof and Anna)."}</div></div><button class="btn" id="x_dl">${ic("list")} Download Excel</button></div>
  <div class="card" style="margin-bottom:18px"><div class="h"><h2>Carry-over requests (${cq.length})</h2><span class="note">Staff asking to keep unused days</span></div>${cq.length?cq.map(c=>{const s=S(c.staff)||{name:c.by};return `<div class="who" style="margin-bottom:14px;flex-wrap:wrap">${S(c.staff)?av(s):""}<div style="flex:1;min-width:200px"><b style="font-size:14px">${esc(s.name)}</b> · ${dd(c.days)} into ${c.year}<div class="t">${esc(c.reason)}</div></div>${fix?`<button class="btn sm" data-co="${c.id}" data-ok="1">Approve</button><button class="btn ghost sm" data-co="${c.id}" data-ok="0">Decline</button>`:'<span class="pill p-hr">With HR</span>'}</div>`}).join(""):'<p class="empty">Nothing waiting.</p>'}</div>
  <div class="card"><div class="scroll"><table><tr><th>Staff</th><th>Grade</th><th class="r">Allowance</th><th class="r">Carried over</th><th class="r">Corrections</th><th class="r">Taken</th><th class="r">Pending</th><th class="r">Left</th><th class="r">Comp. left</th><th>Line manager</th>${fix?"<th></th>":""}</tr>
  ${list.map(s=>{const a=adjusted(s.id);return `<tr><td><div class="who">${av(s)}<div><b style="font-size:14px">${esc(s.name)}</b><div class="t">${esc(s.pos)}</div></div></div></td><td>${PI(s.pos).g}</td><td class="r">${ent(s)}</td><td class="r">${carried(s.id)||"–"}</td><td class="r">${a?(a>0?"+":"")+a:"–"}</td><td class="r">${used(s.id)}</td><td class="r">${pend(s.id)}</td><td class="r"><b>${bal(s.id)}</b></td><td class="r">${compBal(s.id)}</td><td>${lmOf(s)?esc(lmOf(s).name):"To be agreed"}</td>${fix?`<td class="nw"><button class="btn ghost sm" data-reset="${s.id}" title="Reset ${LEAVE_Y} annual leave to the full allowance">${resetConfirm===s.id?"Tap again to confirm":"Reset"}</button></td>`:""}</tr>`}).join("")}
@@ -645,22 +649,22 @@ We will resume work on ${longd(nx)}.
 
 Please take the opportunity to rest and enjoy the holiday. Stay safe.
 
-Mavis Akrofi
-Finance & Admin Manager, CEIBS Africa`}
+CEIBS Africa HR
+On behalf of Prof. Gordon Kwesi Adomdza, Executive Director`}
 function aHolHTML(){const h=draftHol!==null?holidays[draftHol]:null;
  return `<div class="grid g2"><div class="card"><div class="h"><h2>Public holidays 2027</h2><span class="note">${holidays.filter(x=>x.sent).length} notices sent</span></div>${holList(true)}
  <div style="height:16px"></div><div class="h"><h2>Add or move a holiday</h2></div><p class="note" style="margin-bottom:10px">Use this when the government declares a new date, such as the Eid holidays.</p>
  <div class="row"><div class="field"><label for="h_d">Date</label><input type="date" id="h_d" min="2027-01-01" max="2027-12-31"></div><div class="field"><label for="h_n">Name</label><input id="h_n" placeholder="e.g. Eid-ul-Fitr"></div></div><button class="btn ghost sm" id="h_add">Add holiday</button></div>
- <div class="card"><div class="h"><h2>${h?"Holiday notice":"Draft holiday notices"}</h2>${h?"":`<span class="note">${holidays.filter(x=>!x.sent&&x.d>=TODAY).length} drafts</span>`}</div>${h?`<p class="note" style="margin-bottom:10px">Goes to all ${STAFF.length} staff, copying Prof. This is Mavis's template with the date filled in.</p>
+ <div class="card"><div class="h"><h2>${h?"Holiday notice":"Draft holiday notices"}</h2>${h?"":`<span class="note">${holidays.filter(x=>!x.sent&&x.d>=TODAY).length} drafts</span>`}</div>${h?`<p class="note" style="margin-bottom:10px">Goes to all ${STAFF.length} staff, copying Prof. This is the CEIBS Africa template with the date filled in.</p>
  ${emailHTML({to:"All staff ("+Math.max(0,STAFF.length-1)+")",cc:"Prof. Gordon Kwesi Adomdza",subject:`${h.n} Holiday`,body:holBody(h)})}
  <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn" id="h_send">${ic("mail")} Send to all staff</button><button class="btn ghost" id="h_cancel">Cancel</button></div>`
- :`<p class="note" style="margin-bottom:12px">Each upcoming holiday already has a notice drafted in Mavis's template. Open one to check it, then send.</p>${holidays.map((x,i)=>[x,i]).filter(([x])=>!x.sent&&x.d>=TODAY).map(([x,i])=>`<div class="req" style="display:flex;gap:12px;align-items:center"><span class="av sm" style="background:var(--red);color:#fff">${ic("mail")}</span><div style="flex:1"><b style="font-size:14px">${esc(x.n)} Holiday</b><div class="t">Draft · to all staff · ${longd(x.d)}</div></div><button class="btn ghost sm" data-hol="${i}">Open draft</button></div>`).join("")||'<p class="empty">All notices sent.</p>'}<label class="chk" style="margin-top:6px"><input type="checkbox" checked id="h_auto"> Send each notice automatically 3 working days before the holiday</label><p class="note">In the live version HR can leave this on, or send each one by hand.</p>`}</div></div>`}
+ :`<p class="note" style="margin-bottom:12px">Each upcoming holiday already has a notice drafted in the CEIBS Africa template. Open one to check it, then send.</p>${holidays.map((x,i)=>[x,i]).filter(([x])=>!x.sent&&x.d>=TODAY).map(([x,i])=>`<div class="req" style="display:flex;gap:12px;align-items:center"><span class="av sm" style="background:var(--red);color:#fff">${ic("mail")}</span><div style="flex:1"><b style="font-size:14px">${esc(x.n)} Holiday</b><div class="t">Draft · to all staff · ${longd(x.d)}</div></div><button class="btn ghost sm" data-hol="${i}">Open draft</button></div>`).join("")||'<p class="empty">All notices sent.</p>'}<label class="chk" style="margin-top:6px"><input type="checkbox" checked id="h_auto"> Send each notice automatically 3 working days before the holiday</label><p class="note">In the live version HR can leave this on, or send each one by hand.</p>`}</div></div>`}
 function aSetHTML(){const fix=canFix(),dis=fix?"":"disabled";
  const dir=DIRECTORY.slice().sort((a,b)=>a.name<b.name?-1:1);if(!setSel&&dir.length)setSel=dir[0].email;
  const d=dir.find(x=>x.email===setSel)||{},pf=realStaff().find(x=>x.email===setSel);const cur={pos:(pf&&pf.pos)||d.pos||"",lm:(pf?pf.lm:d.lm)||"",allow:pf&&pf.allow!=null?pf.allow:""};
  const lmOpts=LM_LIST.filter(x=>x.e!==setSel).map(x=>`<option value="${x.e}" ${cur.lm===x.e?"selected":""}>${esc(x.n)}</option>`).join("")+(setSel!==ED_EMAIL?`<option value="${ED_EMAIL}" ${cur.lm===ED_EMAIL?"selected":""}>Prof. Gordon Kwesi Adomdza (Executive Director)</option>`:"");
  const posOpts=POS.map(x=>`<option ${cur.pos===x.p?"selected":""}>${esc(x.p)}</option>`).join("")+(cur.pos&&!POS.some(x=>x.p===cur.pos)?`<option selected>${esc(cur.pos)}</option>`:"");
- return `${fix?"":`<div class="calc" style="margin-bottom:16px">View only. HR (Mavis) makes changes here.</div>`}
+ return `${fix?"":`<div class="calc" style="margin-bottom:16px">View only. HR (Prof and Anna) makes changes here.</div>`}
  <div class="grid g2" style="margin-bottom:18px">
  <div class="card"><div class="h"><h2>Leave rules</h2><span class="note">Applies to everyone</span></div>
   <div class="row"><div class="field"><label for="r_m">Annual leave · management (days)</label><input id="r_m" type="number" min="1" max="40" value="${setN("days_management",20)}" ${dis}></div><div class="field"><label for="r_s">Annual leave · other staff (days)</label><input id="r_s" type="number" min="1" max="40" value="${setN("days_staff",15)}" ${dis}></div></div>
@@ -782,9 +786,9 @@ document.querySelectorAll("[data-rv]").forEach(b=>b.onclick=()=>{me=S(b.dataset.
  {const tc=t.onchange;t.onchange=()=>{tc();saveD()}}
  try{const d=JSON.parse(localStorage.getItem(DK)||"null");if(d&&(d.f_start||d.f_reason||d.f_cover)){t.value=d.type||"annual";ex.innerHTML=extraFor(t.value);ex.querySelectorAll("input,select").forEach(e=>e.oninput=e.onchange=()=>{upd();saveD()});F.forEach(id=>{if(d[id]!=null)$(id).value=d[id]});if(d.f_rel&&$("f_rel"))$("f_rel").value=d.f_rel;upd();
   const n=document.createElement("div");n.className="calc";n.style.marginBottom="14px";n.innerHTML='We kept what you were filling in last time. <button class="link" id="f_clear">Start again</button>';t.closest(".card").prepend(n);$("f_clear").onclick=()=>{try{localStorage.removeItem(DK)}catch(e){}render()}}}catch(e){}
- $("f_submit").onclick=()=>{const n=check();if(!n)return;const f=$("f_cert"),half=!!($("f_hd")&&$("f_hd").checked);
+ $("f_submit").onclick=()=>{const n=check();if(n===null)return;const f=$("f_cert"),half=!!($("f_hd")&&$("f_hd").checked);
   act(async()=>{let path=null;if(f&&f.files.length){const file=f.files[0];if(file.size>8e6)throw new Error("The certificate file is too large (max 8 MB).");path=me.id+"/"+Date.now()+"-"+file.name.replace(/[^\w.\-]+/g,"_");const {error}=await SB.storage.from("leave-certificates").upload(path,file);if(error)throw new Error("Could not upload the certificate: "+error.message)}
-   await rpc("leave_submit",{p_type:t.value,p_start:v("f_start"),p_end:v("f_end"),p_half:half,p_cover:v("f_cover"),p_reason:v("f_reason"),p_contact:v("f_contact"),p_cert:path});window._hd=false;try{localStorage.removeItem(DK)}catch(e){}page="mine"},"Request submitted. Your line manager has been notified.")};
+   await rpc("leave_submit",{p_type:t.value,p_start:v("f_start"),p_end:v("f_end"),p_half:half,p_cover:v("f_cover"),p_reason:t.value==="permission"?("Away "+v("f_tfrom")+"–"+v("f_tto")+(v("f_reason")?". "+v("f_reason"):"")):v("f_reason"),p_contact:v("f_contact"),p_cert:path});window._hd=false;try{localStorage.removeItem(DK)}catch(e){}page="mine"},"Request submitted. Your line manager has been notified.")};
 }
 async function afterSignIn(){await load();if(me){page="dash";authMode="login"}else if(session){const {data}=await SB.rpc("leave_my_directory");const d=(data&&data[0])||{};prof={email:session.user.email,name:d.full_name||"",pos:d.position||"",lm:d.line_manager_email||""};authMode="setup"}render()}
 $("app").innerHTML='<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;color:var(--mut)">Loading the Leave System…</div>';
