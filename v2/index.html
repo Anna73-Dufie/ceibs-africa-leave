@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>CEIBS Africa Leave System</title>
+<title>CEIBS Africa HR</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>/* VOICE: calm, premium HR product for a top business school
    IDEA: a leave desk — balances, a calendar on the wall, a notices board
@@ -271,7 +271,7 @@ function remember(on,email){try{if(on){localStorage.setItem("ceibsLeaveEmail",em
 let MODE=(()=>{try{const m=localStorage.getItem("ceibsLeaveMode");if(m)return m}catch(e){}return window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"})();
 function applyMode(){document.documentElement.setAttribute("data-mode",MODE)}applyMode();
 const modeBtn=(cls="")=>`<button class="iconbtn ${cls}" id="modebtn" aria-label="Switch to ${MODE==="dark"?"light":"dark"} mode" title="${MODE==="dark"?"Light":"Dark"} mode">${ic(MODE==="dark"?"sun":"moon")}</button>`;
-let _lastPage=null, me=null, page="dash", authMode="login", calMonth=0, toastMsg="", showNotes=false, lastEmail=null, prof={}, draftHol=null;
+let _lastPage=null, me=null, page="hr", authMode="login", calMonth=0, toastMsg="", showNotes=false, lastEmail=null, prof={}, draftHol=null;
 const COLS=['#BB141A','#1F3A5F','#0F6E6E','#5B3A8C','#B45309','#2F2F2F'];
 
 /* ---------- helpers ---------- */
@@ -359,32 +359,32 @@ function render(){
  const app=$("app");
  if(!me){app.innerHTML=authHTML();bind();return}
  const lq=lmQueue().length+lmClaims().length,hq=hrQueue().length+hrClaims().length;
- const navs=[["dash","home","Dashboard"],["apply","plus","New request"],["mine","list","My requests"],["comp","sun","Weekend work"],["cal","cal","Holidays"],["how","grid","How it works"]];
+ const navs=[["dash","home","Leave dashboard"],["apply","plus","New request"],["mine","list","My requests"],["comp","sun","Weekend work"],["cal","cal","Holidays"],["how","grid","How it works"]];
  if(lq)navs.push(["approve","check","Approvals",lq]);
  const adm=[["a_over","grid","Overview"],["a_req","check","Requests",hq],["a_staff","users","Staff & balances"],["a_hol","sun","Holidays & notices"],["a_mail","mail","Emails sent"],["a_set","user","HR settings"]];
  app.innerHTML=`<div class="shell"><aside class="side"><img src="${MODE==="dark"?LOGOW:LOGO}" alt="CEIBS">
-  <div class="sec">My leave</div>${navs.map(n=>navB(...n)).join("")}
+  <div class="sec">CEIBS Africa HR</div>${navB("hr","grid","HR home")}<div class="sec">Leave</div>${navs.map(n=>navB(...n)).join("")}
   ${isAdmin()?`<div class="sec">HR back end</div>${adm.map(n=>navB(...n)).join("")}`:""}
   ${navB("profile","user","My profile")}
   <div class="me">${av(me,"sm")}<div style="font-size:13px;line-height:1.3;flex:1"><b>${esc(first(me)==="Prof"?me.name:me.name.split(" ")[0])}</b><br><span class="note" style="font-size:12px">${esc(me.pos)}</span></div><button class="iconbtn" style="width:36px;height:36px" id="logout" title="Sign out">${ic("out")}</button></div>
- </aside><main class="${_lastPage!==page?"enter":""}"><div class="mbar"><img src="${MODE==="dark"?LOGOW:LOGO}" alt="CEIBS"><button class="mav" id="more_av" aria-label="Menu">${av(me,"sm")}</button></div>${topHTML()}${previewBar()}${page==="dash"||page==="a_over"?dueBanner():""}${pageHTML()}</main></div>
+ </aside><main class="${_lastPage!==page?"enter":""}"><div class="mbar"><img src="${MODE==="dark"?LOGOW:LOGO}" alt="CEIBS"><button class="mav" id="more_av" aria-label="Menu">${av(me,"sm")}</button></div>${topHTML()}${previewBar()}${page==="hr"||page==="dash"||page==="a_over"?dueBanner():""}${pageHTML()}</main></div>
  ${tabbarHTML(navs,adm,lq,hq)}${toastMsg?`<div class="toast">${esc(toastMsg)}</div>`:""}`;
  bind();_lastPage=page;
  if(toastMsg){setTimeout(()=>{toastMsg="";const t=document.querySelector(".toast");if(t)t.remove()},2600)}
 }
 function tabbarHTML(navs,adm,lq,hq){const t=(id,i,l,b)=>`<button class="tab ${page===id?"on":""}" data-page="${id}">${ic(i)}<span>${l}</span>${b?`<i class="badge">${b}</i>`:""}</button>`;
- const inMain=["dash","mine","apply","cal"].includes(page),bad=lq+(isAdmin()?hq:0);
+ const inMain=["hr","mine","apply","cal"].includes(page),bad=lq+(isAdmin()?hq:0);
  const item=n=>`<button class="mi ${page===n[0]?"on":""}" data-page="${n[0]}">${ic(n[1])}<span>${n[2]}</span>${n[3]?`<i class="badge">${n[3]}</i>`:""}</button>`;
- return `<nav class="tabbar">${t("dash","home","Home")}${t("mine","list","Requests")}<button class="tab fab ${page==="apply"?"on":""}" data-page="apply" aria-label="New request">${ic("plus")}</button>${t("cal","cal","Holidays")}<button class="tab ${!inMain?"on":""}" id="more_t">${ic("grid")}<span>More</span>${bad?`<i class="badge">${bad}</i>`:""}</button></nav>
+ return `<nav class="tabbar">${t("hr","home","Home")}${t("mine","list","Requests")}<button class="tab fab ${page==="apply"?"on":""}" data-page="apply" aria-label="New request">${ic("plus")}</button>${t("cal","cal","Holidays")}<button class="tab ${!inMain?"on":""}" id="more_t">${ic("grid")}<span>More</span>${bad?`<i class="badge">${bad}</i>`:""}</button></nav>
  ${moreOpen?`<div class="sheet-bg" id="more_x"></div><div class="sheet" role="dialog" aria-label="Menu"><div class="grab"></div>
   <div class="who" style="padding:4px 6px 14px">${av(me)}<div style="flex:1"><b>${esc(me.name)}</b><div class="note">${esc(me.pos)}</div></div>${modeBtn()}</div>
-  <div class="sec">My leave</div><div class="mgrid">${navs.filter(n=>!["dash","mine","apply","cal"].includes(n[0])).map(item).join("")}${item(["profile","user","My profile"])}</div>
+  <div class="sec">My leave</div><div class="mgrid">${navs.filter(n=>!["mine","apply","cal"].includes(n[0])).map(item).join("")}${item(["profile","user","My profile"])}</div>
   ${isAdmin()?`<div class="sec">HR back end</div><div class="mgrid">${adm.map(item).join("")}</div>`:""}
   ${canPreview()?`<div class="sec">Preview as</div><select id="pv_m" style="width:100%"><option value="">Myself</option><option value="gadomdza@ceibs.edu" ${PREVIEW==="gadomdza@ceibs.edu"?"selected":""}>Prof · Executive Director</option></select>`:""}
   <button class="btn ghost" id="logout_m" style="width:100%;justify-content:center;margin-top:16px">${ic("out")} Sign out</button></div>`:""}`}
 function navB(id,i,label,badge){return `<button class="nav ${page===id?'on':''}" data-page="${id}">${ic(i)}<span>${label}</span>${badge?`<span class="badge">${badge}</span>`:""}</button>`}
 function topHTML(){
- const T={dash:["Welcome back, "+first(me),"Dashboard · "+(isAdmin()?"Admin":LINE_MGRS.includes(me.email)?"Line manager":"Staff")],apply:["New leave request","Your request goes to your line manager, then HR"],mine:["My requests","Everything you have applied for in "+LEAVE_Y],cal:["Holidays and my leave","Public holidays 2027 and your approved days"],comp:["Weekend work","Log programme days worked on a weekend or holiday to earn compensation leave"],notice:["Leave notice","Let your colleagues know you will be away"],how:["Leave rules and how it works","The leave rules and process at CEIBS Africa"],approve:["Approvals","Requests from your team waiting for you"],profile:["My profile","Your details fill in your forms and out-of-office message"],a_over:["HR overview","All staff · leave year "+LEAVE_Y],a_req:["Requests","Confirm requests approved by line managers"],a_staff:["Staff and balances","Master Leave Plan "+LEAVE_Y+" · reset and carry-over"],a_hol:["Holidays and notices","Send the holiday notice to all staff"],a_mail:["Emails sent","Everything the system has sent"],a_set:["HR settings","Leave rules, line managers and staff details"]}[page];
+ const T={hr:["CEIBS Africa HR","Leave, performance and people, in one place"],dash:["Welcome back, "+first(me),"Dashboard · "+(isAdmin()?"Admin":LINE_MGRS.includes(me.email)?"Line manager":"Staff")],apply:["New leave request","Your request goes to your line manager, then HR"],mine:["My requests","Everything you have applied for in "+LEAVE_Y],cal:["Holidays and my leave","Public holidays 2027 and your approved days"],comp:["Weekend work","Log programme days worked on a weekend or holiday to earn compensation leave"],notice:["Leave notice","Let your colleagues know you will be away"],how:["Leave rules and how it works","The leave rules and process at CEIBS Africa"],approve:["Approvals","Requests from your team waiting for you"],profile:["My profile","Your details fill in your forms and out-of-office message"],a_over:["HR overview","All staff · leave year "+LEAVE_Y],a_req:["Requests","Confirm requests approved by line managers"],a_staff:["Staff and balances","Master Leave Plan "+LEAVE_Y+" · reset and carry-over"],a_hol:["Holidays and notices","Send the holiday notice to all staff"],a_mail:["Emails sent","Everything the system has sent"],a_set:["HR settings","Leave rules, line managers and staff details"]}[page];
  const mine=notes;
  return `<div class="top"><div><h1>${esc(T[0])}</h1><div class="sub">${esc(T[1])}</div></div><div class="act">
   ${page!=="apply"?`<button class="btn" data-page="apply">${ic("plus")} New request</button>`:""}
@@ -392,6 +392,48 @@ function topHTML(){
   ${modeBtn()}<div style="position:relative"><button class="iconbtn" id="bell" aria-label="Notifications">${ic("bell")}${mine.length?'<span class="dot"></span>':""}</button>
   ${showNotes?`<div class="pop"><div style="font-weight:800;padding:8px 10px">Notifications</div>${mine.length?mine.slice(0,6).map(n=>`<div class="n"><span class="ic">${ic(n.ic)}</span><div><b style="font-size:14px">${esc(n.t)}</b><div class="note">${esc(n.b)}</div><div class="note" style="font-size:11px">${esc(n.at)}</div></div></div>`).join(""):`<p class="empty" style="padding:10px">You're all caught up.</p>`}</div>`:""}</div>
  </div></div>`}
+/* ---------- CEIBS Africa HR home: one HR system, run by the AI HR assistant; Leave is the first module ---------- */
+Object.assign(ICON,{money:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',spark:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>',brief:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>'});
+const HR_MODULES=[
+ {id:"leave",ic:"cal",n:"Leave",d:"Requests, approvals, balances, holidays and leave notices",live:true,go:"dash"},
+ {id:"perf",ic:"chart",n:"Performance and KPIs",d:"Each person's KPIs, weekly reports and handoffs",live:true,href:"https://programme-copilot.vercel.app/#kpis"},
+ {id:"emp",ic:"users",n:"Employee management",d:"Staff records, roles, line managers, documents and onboarding",live:false},
+ {id:"att",ic:"clock",n:"Attendance",d:"Daily sign-in, who's in today and lateness",live:false},
+ {id:"pay",ic:"money",n:"Payroll and salary",d:"Monthly payroll, payslips and allowances",live:false},
+ {id:"rec",ic:"search",n:"Recruitment",d:"Vacancies, candidates and interviews",live:false}];
+function hrHomeHTML(){
+ const adm=isAdmin(),onLeave=reqs.filter(r=>r.status==="confirmed"&&r.type!=="permission"&&r.start<=TODAY&&r.end>=TODAY),
+  pendAll=hrQueue().length+hrClaims().length+lmQueue().length+lmClaims().length,
+  staffN=Math.max(STAFF.length,DIRECTORY.length),nextHol=(holidays.length?holidays.map(h=>[h.d,h.n]):HOL).find(h=>h[0]>=TODAY),
+  mine=reqs.filter(r=>r.staff===me.id),myPend=mine.filter(r=>r.status==="lm"||r.status==="hr").length,
+  myNext=mine.filter(r=>r.status==="confirmed"&&r.end>=TODAY).sort((a,b)=>a.start<b.start?-1:1)[0],left=bal(me.id)-pend(me.id),
+  month=TODAY.slice(5,7),decSoon=["09","10","11"].includes(month)&&left>0;
+ const card=(ic,v,l,sub,tone)=>`<div class="stat" style="display:flex;gap:14px;align-items:center"><span style="width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:${tone||"var(--tint)"};color:var(--red);flex:none">${ic}</span><div><div style="font-size:26px;font-weight:800;line-height:1.1">${v}</div><div style="font-weight:700;font-size:13.5px">${l}</div>${sub?`<div class="note" style="font-size:12px">${sub}</div>`:""}</div></div>`;
+ const stats=adm?[card(ic("users"),staffN,"Total employees","CEIBS Africa, Accra and Lagos"),card(ic("cal"),onLeave.length,"On leave today",onLeave.slice(0,2).map(r=>esc((S(r.staff)||{}).name||"").split(" ")[0]).join(", ")||"Everyone is in"),card(ic("check"),pendAll,"Waiting for approval",pendAll?"Requests and weekend-work claims":"Nothing waiting"),card(ic("sun"),nextHol?longd(nextHol[0]).replace(/ \d{4}$/,""):"—","Next public holiday",nextHol?esc(nextHol[1]):"")]
+  :[card(ic("cal"),dd(left),"Annual leave left",`of ${ent(me)} for ${LEAVE_Y}`),card(ic("clock"),myPend,"Requests in progress",myPend?"Waiting for approval":"None waiting"),card(ic("check"),myNext?longd(myNext.start).replace(/ \d{4}$/,""):"—","Your next leave",myNext?TYPES[myNext.type].n:"Nothing booked yet"),card(ic("sun"),nextHol?longd(nextHol[0]).replace(/ \d{4}$/,""):"—","Next public holiday",nextHol?esc(nextHol[1]):"")];
+ const ai=[];
+ if(decSoon)ai.push(`You still have <b>${dd(left)}</b> of annual leave. December is closed for leave, so book them before 1 December.`);
+ const due=mine.filter(r=>r.status==="confirmed"&&!r.noticeSent&&r.end>=TODAY);if(due.length)ai.push(`Your ${TYPES[due[0].type].n.toLowerCase()} is approved. Have you told your colleagues? <button class="link" data-page="mine">Draft my leave notice</button>`);
+ if(adm&&pendAll)ai.push(`${pendAll} item${pendAll>1?"s":""} waiting for approval. <button class="link" data-page="${hrQueue().length+hrClaims().length?"a_req":"approve"}">Review now</button>`);
+ if(lmQueue().length&&!adm)ai.push(`${lmQueue().length} leave request${lmQueue().length>1?"s":""} from your team to approve. <button class="link" data-page="approve">Review now</button>`);
+ if(nextHol&&D(nextHol[0])-D(TODAY)<=7*864e5)ai.push(`${esc(nextHol[1])} is on ${longd(nextHol[0])}. The office is closed that day.`);
+ if(!ai.length)ai.push(`You're all set. I'll remind you about holidays, leave notices and unused leave before December.`);
+ const mod=m=>m.live?`<button class="card hrmod" ${m.href?`data-href="${m.href}"`:`data-page="${m.go}"`}><span class="hrmi">${ic(m.ic)}</span><b>${m.n}</b><span class="note">${m.d}</span><span class="pill" style="align-self:flex-start;margin-top:auto;background:var(--okb);color:var(--ok)">Live</span></button>`
+  :`<div class="card hrmod soon"><span class="hrmi">${ic(m.ic)}</span><b>${m.n}</b><span class="note">${m.d}</span><span class="pill" style="align-self:flex-start;margin-top:auto;background:var(--bg);color:var(--mut)">Coming next</span></div>`;
+ return `<div class="hrhero"><div><div class="kick" style="opacity:.8;font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:700">CEIBS Africa HR</div><h2 style="margin:4px 0 6px;font-size:26px;color:#fff">${greet()}, ${esc(first(me))}</h2><div style="opacity:.9">${adm?"Here's the HR picture for CEIBS Africa today.":"Here's your HR at a glance."}</div></div><button class="btn" style="background:#fff;color:var(--red)" data-page="apply">${ic("plus")} New leave request</button></div>
+ <div class="grid g4" style="margin:16px 0">${stats.join("")}</div>
+ <div class="card" style="margin-bottom:16px;display:flex;gap:14px;align-items:flex-start"><span style="width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--red);color:#fff;flex:none">${ic("spark")}</span><div style="flex:1"><b>HR assistant</b><div class="note" style="margin-bottom:6px">Reminders and alerts, so nobody has to chase anyone</div>${ai.map(t=>`<div style="padding:6px 0;border-top:1px solid var(--line)">${t}</div>`).join("")}</div></div>
+ <div class="h" style="margin:4px 0 10px"><h2 style="font-size:17px">HR modules</h2></div>
+ <div class="grid hrgrid">${HR_MODULES.map(mod).join("")}</div>
+ ${adm?`<p class="note" style="margin-top:14px">Employee management, attendance, payroll and recruitment will be switched on once Prof agrees the scope.</p>`:""}`}
+const greet=()=>{const h=new Date().getHours();return h<12?"Good morning":h<17?"Good afternoon":"Good evening"};
+(function(){const c=document.createElement("style");c.textContent=`.hrhero{background:linear-gradient(120deg,var(--red),var(--deep));color:#fff;border-radius:20px;padding:24px 26px;display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:900px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.hrgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}@media(max-width:900px){.hrgrid{grid-template-columns:1fr 1fr}}@media(max-width:560px){.hrgrid{grid-template-columns:1fr}}
+.hrmod{display:flex;flex-direction:column;gap:6px;text-align:left;min-height:170px;font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line)}button.hrmod:hover{border-color:var(--red);transform:translateY(-1px)}.hrmod.soon{opacity:.72;cursor:default}
+.hrmi{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--tint);color:var(--red);margin-bottom:4px}.hrmi svg{width:22px;height:22px}`;document.head.appendChild(c)})();
+document.addEventListener("click",e=>{const b=e.target.closest("[data-href]");if(b){window.open(b.dataset.href,"_blank","noopener")}});
+
 function rulesHTML(compact){return `<div class="card" style="border-left:4px solid #BB141A;${compact?"padding:14px 16px;margin-bottom:14px":""}"><h3 style="margin:0 0 8px">${compact?"Before you apply":"CEIBS Africa leave rules"}</h3><ol style="margin:0;padding-left:20px;line-height:1.7">
 <li><b>No leave in December.</b> Plan your annual leave before 1 December. Only sick, compassionate, maternity and paternity leave are exempt.</li>
 <li><b>One person per department at a time.</b> Two people from the same department can't be on leave on the same days. The system stops the second request, so agree dates with your team early.</li>
@@ -399,12 +441,12 @@ function rulesHTML(compact){return `<div class="card" style="border-left:4px sol
 <li><b>Tell your colleagues.</b> Once your leave is confirmed, send your leave notice at least one working day before you go. The system drafts it for you and opens it in your own email.</li>
 <li><b>Sick leave</b> of more than 2 working days needs a doctor's certificate.</li>
 ${compact?"":`<li><b>Use your leave.</b> The HR assistant reminds you from September if you still have days left, because December is closed.</li>`}</ol></div>`}
-function pageHTML(){return ({dash:dashHTML,apply:applyHTML,mine:mineHTML,cal:calPageHTML,approve:approveHTML,notice:noticeHTML,comp:compHTML,how:()=>rulesHTML(false)+`<div class="card howcard">${processHTML(true)}</div>`,profile:profileHTML,a_over:overHTML,a_req:aReqHTML,a_staff:aStaffHTML,a_hol:aHolHTML,a_mail:aMailHTML,a_set:aSetHTML}[page]||dashHTML)()}
+function pageHTML(){return ({hr:hrHomeHTML,dash:dashHTML,apply:applyHTML,mine:mineHTML,cal:calPageHTML,approve:approveHTML,notice:noticeHTML,comp:compHTML,how:()=>rulesHTML(false)+`<div class="card howcard">${processHTML(true)}</div>`,profile:profileHTML,a_over:overHTML,a_req:aReqHTML,a_staff:aStaffHTML,a_hol:aHolHTML,a_mail:aMailHTML,a_set:aSetHTML}[page]||dashHTML)()}
 
 /* ---------- auth ---------- */
 function authHTML(){
  const art=`<div class="art"><img src="${LOGOW}" alt="CEIBS" style="height:34px;position:relative;z-index:2">
- <div class="hero-t"><div class="kick">CEIBS Africa · Accra and Lagos</div><h1>Welcome to the CEIBS Africa Leave System</h1><p>Apply for leave in minutes, track your balance and get your approval by email, with your out-of-office message ready to go.</p>
+ <div class="hero-t"><div class="kick">CEIBS Africa · Accra and Lagos</div><h1>Welcome to CEIBS Africa HR</h1><p>Apply for leave in minutes, track your balance and get your approval by email, with your out-of-office message ready to go.</p>
  <a class="howlink" href="#how">See how it works ↓</a></div>
  <div class="hero-pic"><img src="${IMG.duo}" alt="Two colleagues looking at a laptop together">
   <div class="fc fc1"><div class="note">Annual leave left</div><b>13 <span>of 15 days</span></b><i><u style="width:87%"></u></i></div>
@@ -733,11 +775,11 @@ document.querySelectorAll("[data-rv]").forEach(b=>b.onclick=()=>{me=S(b.dataset.
    try{
     if(!me){await rpc("leave_create_profile",{p_full_name:n,p_phone:ph,p_position:p,p_lm:p==="Executive Director"?null:lm,p_colour:tgt._col||"#BB141A",p_photo:tgt._photo||null})}
     else{const upd={full_name:n,phone:ph,position:p,line_manager_email:p==="Executive Director"?null:lm};if(tgt._photo)upd.photo=tgt._photo;if(tgt._col)upd.colour=tgt._col;const {error}=await SB.from("leave_profiles").update(upd).eq("id",me.id);if(error)throw new Error(error.message)}
-    delete tgt._photo;delete tgt._col;await load();authMode="login";toastMsg="Profile saved";page="dash";render()
+    delete tgt._photo;delete tgt._col;await load();authMode="login";toastMsg="Profile saved";page="hr";render()
    }catch(x){$("s_save").disabled=false;$("s_msg").innerHTML=`<div class="calc bad">${esc(x.message)}</div>`}}}
  if($("p_save"))$("p_save").onclick=()=>{const a=$("p_new").value,b=$("p_new2").value;$("p_msg").innerHTML=!okPw(a)?`<div class="calc bad">At least 8 characters, including a number.</div>`:a!==b?`<div class="calc bad">The passwords don't match.</div>`:"";if(okPw(a)&&a===b){SB.auth.updateUser({password:a}).then(({error})=>{toastMsg=error?"Could not change your password: "+error.message:"Password changed";render()})}};
  if(!me)return;
- $("logout").onclick=async()=>{try{localStorage.removeItem("ceibsLeaveSession")}catch(e){}await SB.auth.signOut();me=null;session=null;authMode="login";page="dash";render()};
+ $("logout").onclick=async()=>{try{localStorage.removeItem("ceibsLeaveSession")}catch(e){}await SB.auth.signOut();me=null;session=null;authMode="login";page="hr";render()};
  $("bell").onclick=()=>{showNotes=!showNotes;render()};
  document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{page=b.dataset.page;lastEmail=null;showNotes=false;draftHol=null;window._hd=false;render();window.scrollTo(0,0)});
  document.querySelectorAll("[data-cal]").forEach(b=>b.onclick=()=>{calMonth=Math.min(11,Math.max(0,calMonth+ +b.dataset.cal));render()});
@@ -800,7 +842,7 @@ document.querySelectorAll("[data-rv]").forEach(b=>b.onclick=()=>{me=S(b.dataset.
   act(async()=>{let path=null;if(f&&f.files.length){const file=f.files[0];if(file.size>8e6)throw new Error("The certificate file is too large (max 8 MB).");path=me.id+"/"+Date.now()+"-"+file.name.replace(/[^\w.\-]+/g,"_");const {error}=await SB.storage.from("leave-certificates").upload(path,file);if(error)throw new Error("Could not upload the certificate: "+error.message)}
    await rpc("leave_submit",{p_type:t.value,p_start:v("f_start"),p_end:v("f_end"),p_half:half,p_cover:v("f_cover"),p_reason:t.value==="permission"?("Away "+v("f_tfrom")+"–"+v("f_tto")+(v("f_reason")?". "+v("f_reason"):"")):v("f_reason"),p_contact:v("f_contact"),p_cert:path});window._hd=false;try{localStorage.removeItem(DK)}catch(e){}page="mine"},"Request submitted. Your line manager has been notified.")};
 }
-async function afterSignIn(){await load();if(me){page="dash";authMode="login"}else if(session){const {data}=await SB.rpc("leave_my_directory");const d=(data&&data[0])||{};prof={email:session.user.email,name:d.full_name||"",pos:d.position||"",lm:d.line_manager_email||""};authMode="setup"}render()}
+async function afterSignIn(){await load();if(me){page="hr";authMode="login"}else if(session){const {data}=await SB.rpc("leave_my_directory");const d=(data&&data[0])||{};prof={email:session.user.email,name:d.full_name||"",pos:d.position||"",lm:d.line_manager_email||""};authMode="setup"}render()}
 $("app").innerHTML='<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;color:var(--mut)">Loading the Leave System…</div>';
 (async()=>{const qp=new URLSearchParams(location.search),rt=qp.get("reset");
  if(rt){history.replaceState(null,"",location.pathname);await SB.auth.signOut().catch(()=>{});const {data,error}=await SB.auth.verifyOtp({type:"recovery",token_hash:rt});
