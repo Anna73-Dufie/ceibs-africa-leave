@@ -347,8 +347,9 @@ function startPreview(email,quiet){if(REAL)stopPreview(true);REAL={me,TESTER,not
  const d=DIRECTORY.find(x=>x.email===email)||{name:email,pos:"",lm:""},real=STAFF.find(s=>s.email===email);
  const fake=real||{id:"preview-"+email,name:d.name,pos:d.pos||"",email,phone:"",photo:null,col:"#BB141A",lm:d.lm};
  STAFF=real?REAL.STAFF:[...REAL.STAFF,fake];me=fake;TESTER=false;notes=[];PREVIEW=email;
- if(!quiet){page=isAdmin()?"a_over":"dash";showNotes=false;render();window.scrollTo(0,0)}}
+ if(!quiet){page="hr";showNotes=false;render();window.scrollTo(0,0)}}
 function stopPreview(quiet){if(!REAL)return;me=REAL.me;TESTER=REAL.TESTER;notes=REAL.notes;STAFF=REAL.STAFF;REAL=null;PREVIEW=null;if(!quiet){page="a_over";render()}}
+const pvOpts=()=>`<option value="">Myself</option>`+(DIRECTORY.length?DIRECTORY:[{email:"gadomdza@ceibs.edu",name:"Prof. Gordon Kwesi Adomdza",pos:"Executive Director"}]).filter(d=>d.email&&d.email!=="aanna@ceibs.edu").map(d=>`<option value="${esc(d.email)}" ${PREVIEW===d.email?"selected":""}>${esc(d.name)}${d.pos?" · "+esc(d.pos):""}</option>`).join("");
 const realMe=()=>REAL?REAL.me:me, canPreview=()=>!!realMe()&&String(realMe().email).toLowerCase()==="aanna@ceibs.edu";
 function previewBar(){return PREVIEW?`<div class="calc warn" style="margin-bottom:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>Preview: this is what ${esc(me.name)} sees.</b> You are still signed in as yourself, and nothing you click here is saved.${STAFF.some(s=>s.email===PREVIEW&&!String(s.id).startsWith("preview-"))?"":" They have not signed up yet, so their own dashboard is empty."}</div><button class="btn sm" id="pv_exit">Exit preview</button></div>`:""}
 function dueBanner(){if(!(isHrUser()||TESTER))return "";const lim=iso(new Date(D(TODAY).getTime()+7*864e5));
@@ -392,7 +393,7 @@ function tabbarHTML(navs,adm,lq,hq){const t=(id,i,l,b)=>`<button class="tab ${pa
   <div class="sec">${HUB()}</div><div class="mgrid">${item(["hr","grid",isAdmin()?"HR home":"Home"])}${["att","emp","pay","rec"].filter(modOK).map(k=>{const m=HR_MODULES.find(x=>x.id===k);return item(["m_"+k,m.ic,m.n])}).join("")}</div>
   <div class="sec">My leave</div><div class="mgrid">${navs.filter(n=>!["mine","apply","cal"].includes(n[0])).map(item).join("")}${item(["profile","user","My profile"])}</div>
   ${isAdmin()?`<div class="sec">Leave admin</div><div class="mgrid">${adm.map(item).join("")}</div>`:""}
-  ${canPreview()?`<div class="sec">Preview as</div><select id="pv_m" style="width:100%"><option value="">Myself</option><option value="gadomdza@ceibs.edu" ${PREVIEW==="gadomdza@ceibs.edu"?"selected":""}>Prof · Executive Director</option></select>`:""}
+  ${canPreview()?`<div class="sec">Preview as</div><select id="pv_m" style="width:100%">${pvOpts()}</select>`:""}
   <button class="btn ghost" id="logout_m" style="width:100%;justify-content:center;margin-top:16px">${ic("out")} Sign out</button></div>`:""}`}
 function navB(id,i,label,badge){return `<button class="nav ${page===id?'on':''}" data-page="${id}">${ic(i)}<span>${label}</span>${badge?`<span class="badge">${badge}</span>`:""}</button>`}
 function topHTML(){
@@ -400,7 +401,7 @@ function topHTML(){
  const mine=notes;
  return `<div class="top"><div><h1>${esc(T[0])}</h1><div class="sub">${esc(T[1])}</div></div><div class="act">
   ${page!=="apply"?`<button class="btn" data-page="apply">${ic("plus")} New request</button>`:""}
-  ${canPreview()?`<label class="pvsel" title="See the app as Prof would"><span>${ic("users")} Preview as</span><select id="pv" aria-label="Preview as"><option value="">Myself</option><option value="gadomdza@ceibs.edu" ${PREVIEW==="gadomdza@ceibs.edu"?"selected":""}>Prof · ED</option></select></label>`:""}
+  ${canPreview()?`<label class="pvsel" title="See the app exactly as any colleague would"><span>${ic("users")} Preview as</span><select id="pv" aria-label="Preview as">${pvOpts()}</select></label>`:""}
   ${modeBtn()}<div style="position:relative"><button class="iconbtn" id="bell" aria-label="Notifications">${ic("bell")}${mine.length?'<span class="dot"></span>':""}</button>
   ${showNotes?`<div class="pop"><div style="font-weight:800;padding:8px 10px">Notifications</div>${mine.length?mine.slice(0,6).map(n=>`<div class="n"><span class="ic">${ic(n.ic)}</span><div><b style="font-size:14px">${esc(n.t)}</b><div class="note">${esc(n.b)}</div><div class="note" style="font-size:11px">${esc(n.at)}</div></div></div>`).join(""):`<p class="empty" style="padding:10px">You're all caught up.</p>`}</div>`:""}</div>
  </div></div>`}
@@ -501,7 +502,7 @@ function staffAttHTML(){const mine=ATT.filter(a=>a.email===String(me.email).toLo
  const avg=mon.length?(()=>{const m=Math.round(mon.reduce((t,a)=>{const d=new Date(a.clock_in);return t+d.getHours()*60+d.getMinutes()},0)/mon.length);return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")})():"—";
  return clockCard()+`<div class="grid g4" style="margin:16px 0">${kcard("check",mon.length,"Days in this month","")}${kcard("clock",avg,"Average arrival","")}${kcard("cal",mon.filter(isLate).length,"Late arrivals","After 9:00 am this month")}${kcard("sun",(holidays.length?holidays.map(h=>[h.d,h.n]):HOL).filter(h=>h[0].slice(0,7)===TODAY.slice(0,7)).length,"Public holidays this month","")}</div>
  ${sec("My attendance","Your clock-in and clock-out times. HR sees the same record.",mine.length?`<div class="scroll"><table><tr><th>Day</th><th>In</th><th>Out</th><th class="r">Hours</th></tr>${mine.slice(0,40).map(a=>`<tr><td>${longd(a.day)}</td><td>${tm(a.clock_in)}${isLate(a)?` <span class="pill" style="background:#FFF4D6;color:#8A5A00">Late</span>`:""}</td><td>${tm(a.clock_out)}${leftEarly(a)?` <span class="pill" style="background:var(--bg);color:var(--mut)">Early</span>`:""}</td><td class="r">${a.clock_in&&a.clock_out?((new Date(a.clock_out)-new Date(a.clock_in))/36e5).toFixed(1):"—"}</td></tr>`).join("")}</table></div>`:`<p class="note">Nothing yet. Clock in when you arrive and it shows here.</p>`)}`}
-document.addEventListener("click",async e=>{const b=e.target.closest("[data-clock]");if(!b)return;b.disabled=true;const {data,error}=await SB.rpc("hr_clock",{p_action:b.dataset.clock});if(error){b.disabled=false;toastMsg=error.message;render();return}
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-clock]");if(!b)return;if(PREVIEW){toastMsg=PREVIEW_MSG;render();return}b.disabled=true;const {data,error}=await SB.rpc("hr_clock",{p_action:b.dataset.clock});if(error){b.disabled=false;toastMsg=error.message;render();return}
  ATT=ATT.filter(a=>!(a.email===data.email&&a.day===data.day));ATT.push(data);toastMsg=b.dataset.clock==="in"?"Clocked in at "+tm(data.clock_in):"Clocked out at "+tm(data.clock_out);render()});
 modPageHTML=function(id){const m=HR_MODULES.find(x=>x.id===id);const body={emp:empPreview,att:attPreview,pay:payPreview,rec:recPreview}[id];
  if(!modOK(id))return hrHomeHTML();
