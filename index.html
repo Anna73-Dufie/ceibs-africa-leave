@@ -257,7 +257,7 @@ const entT=s=>s?ent(s)+carried(s.id)+adjusted(s.id):0;
 const canFix=()=>!!me&&(isHrUser()||TESTER);
 const inYear=r=>r.counted&&String(r.start).slice(0,4)===String(LEAVE_Y);
 const SB=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,storageKey:"ceibs-leave-auth"}});
-const HR_EMAIL="aanna@ceibs.edu", ED_EMAIL="gadomdza@ceibs.edu", HR_TEAM=["aanna@ceibs.edu","gadomdza@ceibs.edu"]; const isHrUser=()=>!!me&&HR_TEAM.includes(String(me.email).toLowerCase());
+const HR_EMAIL="aanna@ceibs.edu", ED_EMAIL="gadomdza@ceibs.edu", HR_TEAM=["aanna@ceibs.edu","gadomdza@ceibs.edu"]; const isHrUser=()=>!!me&&!(typeof PV_STAFF!=="undefined"&&PV_STAFF)&&HR_TEAM.includes(String(me.email).toLowerCase());
 let LM_LIST=[{e:"osamuel@ceibs.edu",n:"Samuel Ocloo Dzaba",p:"Marketing & Corporate Relations Manager"},{e:"kcelestine@ceibs.edu",n:"Celestine Kumahor",p:"Experience & Events Manager"},{e:"kdaniel@ceibs.edu",n:"Daniel Kwofie",p:"Academic Services Manager"}];
 let LINE_MGRS=LM_LIST.map(x=>x.e);
 let audit=[],setSel="",showArch=false,moreOpen=false,STAFF=[],DIRECTORY=[],reqs=[],archived=[],claims=[],notes=[],outbox=[],session=null,TESTER=false;
@@ -305,7 +305,7 @@ function weekendDays(a,b){let n=0,d=D(a),e=D(b);while(d<=e){const w=d.getDay(),k
 const pill=s=>({lm:'<span class="pill p-wa">With line manager</span>',hr:'<span class="pill p-hr">With HR</span>',confirmed:'<span class="pill p-ok">Approved</span>',declined:'<span class="pill p-no">Declined</span>'}[s]);
 const ADMIN_EMAILS=["gadomdza@ceibs.edu","aanna@ceibs.edu"];
 const FINANCE_EMAILS=["onicholas@ceibs.edu"];let ATT=[];
-const isAdmin=()=>!!me&&ADMIN_EMAILS.includes(String(me.email).toLowerCase());
+const isAdmin=()=>!!me&&!PV_STAFF&&ADMIN_EMAILS.includes(String(me.email).toLowerCase());
 const canPay=()=>!!me&&(isAdmin()||FINANCE_EMAILS.includes(String(me.email).toLowerCase()));
 const modOK=id=>id==="pay"?(PAYROLL_ON&&canPay()):(isAdmin()||["leave","att","perf"].includes(id));
 const HUB=()=>isAdmin()?"CEIBS Africa HR":"CEIBS Africa Employee Management System";
@@ -343,13 +343,15 @@ async function load(){
 function mailNow(){SB.functions.invoke("leave-mail").catch(()=>{})}
 async function rpc(fn,args){if(PREVIEW)throw new Error(PREVIEW_MSG);const {data,error}=await SB.rpc(fn,args);if(error)throw new Error(error.message);return data}
 let busy=false,noticeId=null,noticeTo="",noticeCc="";
+let PV_STAFF=false;
 function startPreview(email,quiet){if(REAL)stopPreview(true);REAL={me,TESTER,notes,STAFF};
+ PV_STAFF=String(email).startsWith("self:");if(PV_STAFF)email=String(email).slice(5);
  const d=DIRECTORY.find(x=>x.email===email)||{name:email,pos:"",lm:""},real=STAFF.find(s=>s.email===email);
  const fake=real||{id:"preview-"+email,name:d.name,pos:d.pos||"",email,phone:"",photo:null,col:"#BB141A",lm:d.lm};
  STAFF=real?REAL.STAFF:[...REAL.STAFF,fake];me=fake;TESTER=false;notes=[];PREVIEW=email;
  if(!quiet){page="hr";showNotes=false;render();window.scrollTo(0,0)}}
-function stopPreview(quiet){if(!REAL)return;me=REAL.me;TESTER=REAL.TESTER;notes=REAL.notes;STAFF=REAL.STAFF;REAL=null;PREVIEW=null;if(!quiet){page="a_over";render()}}
-const pvOpts=()=>`<option value="">Myself</option>`+(DIRECTORY.length?DIRECTORY:[{email:"gadomdza@ceibs.edu",name:"Prof. Gordon Kwesi Adomdza",pos:"Executive Director"}]).filter(d=>d.email&&d.email!=="aanna@ceibs.edu").map(d=>`<option value="${esc(d.email)}" ${PREVIEW===d.email?"selected":""}>${esc(d.name)}${d.pos?" · "+esc(d.pos):""}</option>`).join("");
+function stopPreview(quiet){if(!REAL)return;me=REAL.me;TESTER=REAL.TESTER;notes=REAL.notes;STAFF=REAL.STAFF;REAL=null;PREVIEW=null;PV_STAFF=false;if(!quiet){page="a_over";render()}}
+const pvOpts=()=>`<option value="">Myself</option><option value="self:aanna@ceibs.edu"${PV_STAFF?" selected":""}>Me, as staff see it</option>`+(DIRECTORY.length?DIRECTORY:[{email:"gadomdza@ceibs.edu",name:"Prof. Gordon Kwesi Adomdza",pos:"Executive Director"}]).filter(d=>d.email&&d.email!=="aanna@ceibs.edu").map(d=>`<option value="${esc(d.email)}" ${PREVIEW===d.email?"selected":""}>${esc(d.name)}${d.pos?" · "+esc(d.pos):""}</option>`).join("");
 const realMe=()=>REAL?REAL.me:me, canPreview=()=>!!realMe()&&String(realMe().email).toLowerCase()==="aanna@ceibs.edu";
 function previewBar(){return PREVIEW?`<div class="calc warn" style="margin-bottom:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>Preview: this is what ${esc(me.name)} sees.</b> You are still signed in as yourself, and nothing you click here is saved. Workflow and KPIs opens Flow previewing them too.${STAFF.some(s=>s.email===PREVIEW&&!String(s.id).startsWith("preview-"))?"":" They have not signed up yet, so their own dashboard is empty."}</div><button class="btn sm" id="pv_exit">Exit preview</button></div>`:""}
 function dueBanner(){if(!(isHrUser()||TESTER))return "";const lim=iso(new Date(D(TODAY).getTime()+7*864e5));
@@ -448,7 +450,7 @@ function hrHomeHTML(){
  <div style="margin-top:16px">${clockCard()}</div>
  <div class="grid g4" style="margin:18px 0 16px">${stats.join("")}</div>
  <div class="card" style="margin-bottom:16px;display:flex;gap:14px;align-items:flex-start"><span style="width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--red);color:#fff;flex:none">${ic("spark")}</span><div style="flex:1"><b>HR assistant</b><div class="note" style="margin-bottom:6px">Reminders and alerts, so nobody has to chase anyone</div>${ai.map(t=>`<div style="padding:6px 0;border-top:1px solid var(--line)">${t}</div>`).join("")}</div></div>
- ${canPreview()&&!PREVIEW&&DIRECTORY.length?`<div class="card" style="margin-top:16px"><b>See how each person sees it</b><div class="note" style="margin-bottom:10px">One click opens their view, read-only. Use Exit preview in the yellow bar to come back.</div><div style="display:flex;gap:8px;flex-wrap:wrap">${DIRECTORY.filter(d=>d.email&&d.email!=="aanna@ceibs.edu").map(d=>`<button class="btn ghost sm" data-pvto="${esc(d.email)}">${esc((d.name||"").replace(/^Prof\. /,"Prof ").split(" ").slice(0,2).join(" "))}</button>`).join("")}</div></div>`:""}
+ ${canPreview()&&!PREVIEW&&DIRECTORY.length?`<div class="card" style="margin-top:16px"><b>See how each person sees it</b><div class="note" style="margin-bottom:10px">One click opens their view, read-only. Use Exit preview in the yellow bar to come back.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-pvto="self:aanna@ceibs.edu">Me, as staff</button>${DIRECTORY.filter(d=>d.email&&d.email!=="aanna@ceibs.edu").map(d=>`<button class="btn ghost sm" data-pvto="${esc(d.email)}">${esc((d.name||"").replace(/^Prof\. /,"Prof ").split(" ").slice(0,2).join(" "))}</button>`).join("")}</div></div>`:""}
  ${adm?`<p class="note" style="margin-top:14px">Attendance clock-in is live. Employee management and recruitment are previews until Prof agrees the scope. Payroll is off: CEIBS already has a payroll system.</p>`:""}`}
 /* ---------- HR module previews: Employees, Attendance, Payroll, Recruitment (look and feel before Prof agrees the scope) ---------- */
 const SAMPLE=`<span class="pill" style="background:#FFF4D6;color:#8A5A00">Sample figures · not live yet</span>`;
