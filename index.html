@@ -307,7 +307,7 @@ const ADMIN_EMAILS=["gadomdza@ceibs.edu","aanna@ceibs.edu"];
 const FINANCE_EMAILS=["onicholas@ceibs.edu"];let ATT=[];
 const isAdmin=()=>!!me&&ADMIN_EMAILS.includes(String(me.email).toLowerCase());
 const canPay=()=>!!me&&(isAdmin()||FINANCE_EMAILS.includes(String(me.email).toLowerCase()));
-const modOK=id=>isAdmin()||["leave","att","perf"].includes(id)||(id==="pay"&&canPay());
+const modOK=id=>id==="pay"?(PAYROLL_ON&&canPay()):(isAdmin()||["leave","att","perf"].includes(id));
 const HUB=()=>isAdmin()?"CEIBS Africa HR":"CEIBS Africa Employee Management System";
 const WORK_START=9*60,WORK_END=17*60;const minsOf=t=>{const d=new Date(t);return d.getUTCHours()*60+d.getUTCMinutes()};/* Accra is UTC+0 */
 const isLate=a=>!!(a&&a.clock_in&&minsOf(a.clock_in)>WORK_START);const leftEarly=a=>!!(a&&a.clock_out&&minsOf(a.clock_out)<WORK_END);
@@ -413,6 +413,8 @@ const HR_MODULES=[
  {id:"att",ic:"clock",n:"Attendance",d:"Daily sign-in, who's in today and lateness",live:false},
  {id:"pay",ic:"money",n:"Payroll and salary",d:"Monthly payroll, payslips and allowances",live:false},
  {id:"rec",ic:"search",n:"Recruitment",d:"Vacancies, candidates and interviews",live:false},{id:"perf",ic:"chart",n:"Workflow and KPIs",d:"Each person's workflow, KPIs, weekly reports and handoffs, in CEIBS Africa Flow",live:true,href:"https://programme-copilot.vercel.app/#kpis"}];
+/* Payroll hidden for now (Prof, 29 Dec): CEIBS already has a payroll system. Remove this line to bring it back. */
+const PAYROLL_ON=false; if(!PAYROLL_ON){const i=HR_MODULES.findIndex(m=>m.id==="pay"); if(i>=0)HR_MODULES.splice(i,1);}
 const HR_PLAN={
  emp:["Employee management","Everyone's record in one place, so nothing is lost when someone leaves",["Staff directory: photo, role, department, line manager, start date and contact","Job description and KPIs for each person, linked to CEIBS Africa Flow","Contracts, certificates and personal files (work, templates, scanned receipts) kept safely","Onboarding checklist for new staff, and a hand-over checklist when someone leaves","Organisation chart that updates itself from line managers"]],
  att:["Attendance","Who is in today, without a register",["Sign in and out from your phone or laptop when you arrive and leave","Today at a glance: in the office, on leave, on a programme or travelling","Lateness and absence summary for each line manager every month","Linked to leave and weekend work, so days are never counted twice","Generator and early-closing days noted, so short days are not marked late"]],
@@ -447,7 +449,7 @@ function hrHomeHTML(){
  <div class="grid g4" style="margin:18px 0 16px">${stats.join("")}</div>
  <div class="card" style="margin-bottom:16px;display:flex;gap:14px;align-items:flex-start"><span style="width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--red);color:#fff;flex:none">${ic("spark")}</span><div style="flex:1"><b>HR assistant</b><div class="note" style="margin-bottom:6px">Reminders and alerts, so nobody has to chase anyone</div>${ai.map(t=>`<div style="padding:6px 0;border-top:1px solid var(--line)">${t}</div>`).join("")}</div></div>
  ${canPreview()&&!PREVIEW&&DIRECTORY.length?`<div class="card" style="margin-top:16px"><b>See how each person sees it</b><div class="note" style="margin-bottom:10px">One click opens their view, read-only. Use Exit preview in the yellow bar to come back.</div><div style="display:flex;gap:8px;flex-wrap:wrap">${DIRECTORY.filter(d=>d.email&&d.email!=="aanna@ceibs.edu").map(d=>`<button class="btn ghost sm" data-pvto="${esc(d.email)}">${esc((d.name||"").replace(/^Prof\. /,"Prof ").split(" ").slice(0,2).join(" "))}</button>`).join("")}</div></div>`:""}
- ${adm?`<p class="note" style="margin-top:14px">Attendance clock-in is live. Employee management, payroll and recruitment are previews until Prof agrees the scope.</p>`:""}`}
+ ${adm?`<p class="note" style="margin-top:14px">Attendance clock-in is live. Employee management and recruitment are previews until Prof agrees the scope. Payroll is off: CEIBS already has a payroll system.</p>`:""}`}
 /* ---------- HR module previews: Employees, Attendance, Payroll, Recruitment (look and feel before Prof agrees the scope) ---------- */
 const SAMPLE=`<span class="pill" style="background:#FFF4D6;color:#8A5A00">Sample figures · not live yet</span>`;
 const dirAll=()=>{const seen=new Set(),L=[];for(const d of DIRECTORY.length?DIRECTORY:STAFF.map(s=>({name:s.name,email:s.email,pos:s.pos,lm:s.lm}))){if(!d.email||seen.has(d.email))continue;seen.add(d.email);const p=STAFF.find(s=>s.email===d.email);L.push({...d,photo:p&&p.photo,id:p&&p.id})}return L.sort((a,b)=>(a.name||"").localeCompare(b.name||""))};
@@ -543,7 +545,7 @@ function authHTML(){
  <div class="authmods">${HR_MODULES.map(m=>`<button type="button" class="am${m.live||m.id==="att"?" live":""}" data-after="${m.id}">${ic(m.ic)}<b>${m.n}</b><i>${m.live||m.id==="att"?"Live":"Preview"}</i></button>`).join("")}</div><div id="am_msg" style="font-size:13px;opacity:.9;min-height:18px"></div>
  <a class="howlink" href="#how">See how leave works ↓</a></div>
  <div class="hero-pic"><img src="${IMG.duo}" alt="Two colleagues looking at a laptop together">
-  <div class="fc fc1"><div class="note">CEIBS Africa HR</div><b>6 <span>modules, one sign-in</span></b><i><u style="width:100%"></u></i></div>
+  <div class="fc fc1"><div class="note">CEIBS Africa HR</div><b>${HR_MODULES.length} <span>modules, one sign-in</span></b><i><u style="width:100%"></u></i></div>
   <div class="fc fc2"><span class="tick">${ic("check")}</span><div><b>Leave approved</b><div class="note">Mon 7 – Fri 11 Jun · 5 days</div></div></div></div></div>`;
  const form=authMode==="login"?`<h2>Sign in</h2><p class="note" style="margin-bottom:22px">Use your CEIBS work email and password.</p>
   <div class="field"><label for="l_email">Work email</label><input id="l_email" type="email" placeholder="name@ceibs.edu" autocomplete="username" value="${esc(savedEmail())}"></div>
