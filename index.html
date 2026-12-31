@@ -544,7 +544,7 @@ function pageHTML(){return ({hr:hrHomeHTML,m_emp:()=>modPageHTML("emp"),m_att:()
 function authHTML(){
  const art=`<div class="art"><img src="${LOGOW}" alt="CEIBS" style="height:34px;position:relative;z-index:2">
  <div class="hero-t"><div class="kick">CEIBS Africa · Accra and Lagos</div><h1>CEIBS Africa HR</h1><div style="font-weight:700;opacity:.92;margin:-4px 0 8px">and the Employee Management System for all staff</div><p>Leave, people and performance in one place, with an HR assistant that sends the reminders so nobody has to chase anyone.</p>
- <div class="authmods">${HR_MODULES.map(m=>`<button type="button" class="am${m.live||m.id==="att"?" live":""}" data-after="${m.id}">${ic(m.ic)}<b>${m.n}</b><i>${m.live||m.id==="att"?"Live":"Preview"}</i></button>`).join("")}</div><div id="am_msg" style="font-size:13px;opacity:.9;min-height:18px"></div>
+ <div class="authmods">${HR_MODULES.filter(m=>["leave","att","perf"].includes(m.id)).map(m=>`<button type="button" class="am${m.live||m.id==="att"?" live":""}" data-after="${m.id}">${ic(m.ic)}<b>${m.n}</b><i>${m.live||m.id==="att"?"Live":"Preview"}</i></button>`).join("")}</div><div id="am_msg" style="font-size:13px;opacity:.9;min-height:18px"></div>
  <a class="howlink" href="#how">See how leave works ↓</a></div>
  <div class="hero-pic"><img src="${IMG.duo}" alt="Two colleagues looking at a laptop together">
   <div class="fc fc1"><div class="note">CEIBS Africa HR</div><b>${HR_MODULES.length} <span>modules, one sign-in</span></b><i><u style="width:100%"></u></i></div>
