@@ -260,7 +260,7 @@ const SB=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,storageK
 const HR_EMAIL="aanna@ceibs.edu", ED_EMAIL="gadomdza@ceibs.edu", HR_TEAM=["aanna@ceibs.edu","gadomdza@ceibs.edu"]; const isHrUser=()=>!!me&&!(typeof PV_STAFF!=="undefined"&&PV_STAFF)&&HR_TEAM.includes(String(me.email).toLowerCase());
 let LM_LIST=[{e:"osamuel@ceibs.edu",n:"Samuel Ocloo Dzaba",p:"Marketing & Corporate Relations Manager"},{e:"kcelestine@ceibs.edu",n:"Celestine Kumahor",p:"Experience & Events Manager"},{e:"kdaniel@ceibs.edu",n:"Daniel Kwofie",p:"Academic Services Manager"}];
 let LINE_MGRS=LM_LIST.map(x=>x.e);
-let audit=[],setSel="",showArch=false,moreOpen=false,STAFF=[],DIRECTORY=[],reqs=[],archived=[],claims=[],notes=[],outbox=[],session=null,TESTER=false;
+let audit=[],setSel="",showArch=false,moreOpen=false,STAFF=[],DIRECTORY=[],MY_BACKUP="",reqs=[],archived=[],claims=[],notes=[],outbox=[],session=null,TESTER=false;
 const realStaff=()=>STAFF.filter(s=>!String(s.id).startsWith("preview-"));
 const invited=()=>DIRECTORY.filter(d=>!realStaff().some(s=>s.email===d.email));
 const TYPES={annual:{n:"Annual leave",c:"#BB141A"},sick:{n:"Sick leave",c:"#1F6FEB"},compassionate:{n:"Compassionate leave",c:"#7C4DCC"},study:{n:"Study leave",max:5,c:"#0F8A7E"},compensation:{n:"Compensation leave",c:"#E08A00"},maternity:{n:"Maternity leave",c:"#D14D8B"},paternity:{n:"Paternity leave",max:5,c:"#3D7DD8"},other:{n:"Other",c:"#8A90A0"},permission:{n:"Permission (part of a day)",c:"#5B6475"}};
@@ -335,6 +335,7 @@ async function load(){
   TESTER=!!(me&&SET.tester_email&&String(SET.tester_email).toLowerCase()===me.email);
   TYPES.study.max=setN("days_study",5);TYPES.paternity.max=setN("days_paternity",5);
   if(lmr&&lmr.data){LM_LIST=lmr.data.map(x=>({e:x.email,n:x.full_name,p:x.position||""}));LINE_MGRS=LM_LIST.map(x=>x.e)}}
+ if(me){try{const bk=await SB.rpc("leave_my_backup");MY_BACKUP=bk.data||""}catch(_){MY_BACKUP=""}}
  if(me&&isAdmin()){const [d,e,au]=await Promise.all([SB.from("leave_directory").select("*").order("full_name"),SB.from("leave_emails").select("*").order("id",{ascending:false}).limit(60),SB.from("leave_audit").select("*").order("id",{ascending:false}).limit(30)]);
   audit=(au.data||[]).map(x=>({by:x.done_by,what:x.what,at:x.created_at}));
   DIRECTORY=(d.data||[]).map(x=>({name:x.full_name,email:x.email,pos:x.position,lm:x.line_manager_email}));
@@ -613,7 +614,7 @@ function applyHTML(){const l=lmOf(me);
  <div class="field"><label for="f_type">Leave type</label><select id="f_type">${Object.entries(TYPES).map(([k,t])=>`<option value="${k}">${t.n}</option>`).join("")}</select></div><div id="f_extra"></div>
  <div class="row"><div class="field"><label for="f_start">From</label><input type="date" id="f_start" min="2027-01-01" max="2027-12-31"></div><div class="field"><label for="f_end">To</label><input type="date" id="f_end" min="2027-01-01" max="2027-12-31"></div></div>
  <div id="f_half"></div><div id="f_calc"></div><div id="f_clash"></div>
- <div class="row"><div class="field"><label for="f_contact">Contact number while on leave</label><input id="f_contact" value="${esc(me.phone)}" placeholder="+233 ..."></div><div class="field"><label for="f_cover">Colleague handling urgent matters</label><input id="f_cover" placeholder="e.g. Sam"></div></div>
+ <div class="row"><div class="field"><label for="f_contact">Contact number while on leave</label><input id="f_contact" value="${esc(me.phone)}" placeholder="+233 ..."></div><div class="field"><label for="f_cover">Colleague handling urgent matters</label><input id="f_cover" placeholder="e.g. Sam" value="${esc(MY_BACKUP||"")}">${MY_BACKUP?`<div class="note" style="margin-top:4px;font-size:12px">Your back-up person, filled in for you. Change it if someone else is covering.</div>`:""}</div></div>
  <div class="field"><label for="f_reason">Reason (optional)</label><textarea id="f_reason" rows="2" placeholder="A short note for your line manager"></textarea></div>
  <p class="note" style="margin-bottom:14px">${l?`Goes to ${esc(l.name)} (${esc(l.pos)}), then HR.`:`Who approves the Executive Director's leave is still to be agreed. For now it goes to HR.`}</p>
  <button class="btn" id="f_submit" disabled style="width:100%;justify-content:center">Submit leave request</button></div>
